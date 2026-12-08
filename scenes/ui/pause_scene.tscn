@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://bd0i5jrt7650t"]
 
 [ext_resource type="Script" uid="uid://bem2f43dlfne5" path="res://scripts/scene_controllers/pause_screen.gd" id="1_53068"]
+[ext_resource type="PackedScene" path="res://scenes/ui/player_report_button.tscn" id="2_report"]
 
 [node name="Panel" type="Panel" unique_id=1103910319 node_paths=PackedStringArray("resume_button", "settings_button", "quit_button")]
 process_mode = 2
@@ -75,6 +76,9 @@ custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "PAUSE_CHECKPOINTS"
+
+[node name="PlayerReport" parent="CenterContainer/MenuPanel/MarginContainer/MenuLayout/Actions" instance=ExtResource("2_report")]
+layout_mode = 2
 
 [node name="Rule" type="HSeparator" parent="CenterContainer/MenuPanel/MarginContainer/MenuLayout/Actions"]
 layout_mode = 2

@@ -11,7 +11,7 @@ signal journal_tabs_changed()
 enum Stage {
 	BLUEPRINT, PLACE_FOUNDATION, MATERIALS, CONSTRUCTION, COMPLETE, MEET_VILLAGE,
 	FIRST_SHIPMENT, CRAFT_SHIPMENT, IMPROVE_VILLAGE, FIND_TIMBER, ORDER_TIMBER,
-	WAIT_TIMBER, COLLECT_TIMBER,
+	WAIT_TIMBER, COLLECT_TIMBER, FORGE_AID_BLUEPRINT, FORGE_AID_MATERIALS,
 }
 @export var chapter: OpeningChapterDefinition = preload("res://resources/campaign/opening_chapter.tres")
 var _chapter_completion_announced := false
@@ -35,6 +35,7 @@ var _completion_announced := false
 var _refresh_pending := false
 var _presentation_key := ""
 var _opening_woods: HexBase
+var _forge_aid_blueprint: ContentGroup
 
 func _ready() -> void:
 	_connect_managers.call_deferred()
@@ -78,6 +79,8 @@ func refresh() -> void:
 		elif Manager.instance.transport.has_first_delivery(coord): stage = Stage.CRAFT_SHIPMENT
 		elif coord != Vector3i.MAX: stage = Stage.FIRST_SHIPMENT
 		else: stage = Stage.MEET_VILLAGE
+	elif _needs_forge_aid():
+		stage = Stage.FORGE_AID_BLUEPRINT if get_foundation() == null else Stage.FORGE_AID_MATERIALS
 	elif get_foundation() != null:
 		stage = Stage.CONSTRUCTION if has_materials() else Stage.MATERIALS
 	elif Manager.instance.hub.stockpile.get_count(get_blueprint()) > 0:
@@ -111,7 +114,10 @@ func refresh() -> void:
 		changed.emit()
 
 func is_forge_chapter() -> bool:
-	return is_first_commission() or stage in [Stage.BLUEPRINT, Stage.PLACE_FOUNDATION, Stage.MATERIALS, Stage.CONSTRUCTION]
+	return is_first_commission() or stage in [
+		Stage.BLUEPRINT, Stage.PLACE_FOUNDATION, Stage.MATERIALS, Stage.CONSTRUCTION,
+		Stage.FORGE_AID_BLUEPRINT, Stage.FORGE_AID_MATERIALS,
+	]
 
 func is_first_commission() -> bool:
 	return stage in [Stage.FIND_TIMBER, Stage.ORDER_TIMBER, Stage.WAIT_TIMBER, Stage.COLLECT_TIMBER]
@@ -146,7 +152,7 @@ func _refresh_opening_marker() -> void:
 	match marker_action:
 		"requests": marker_action = "board"
 		"shipments": marker_action = "village"
-		"stockpile", "commissions", "place_forge": marker_action = ""
+		"stockpile", "commissions", "place_forge", "forge_aid": marker_action = ""
 	var target := get_destination(marker_action)
 	if HexBase.is_location_mapped(target):
 		_opening_marker_step = step
@@ -327,6 +333,43 @@ func get_materials() -> Dictionary[ItemInfo, int]:
 func has_materials() -> bool:
 	return Manager.instance.hub.stockpile.has_all(get_materials())
 
+func _needs_forge_aid() -> bool:
+	var hub := Manager.instance.hub
+	if hub.currency > 0:
+		return false
+	if get_foundation() != null:
+		return not has_materials()
+	return not hub.stockpile.has_all(FORGE.build_cost)
+
+func _use_forge_aid() -> void:
+	var foundation := get_foundation()
+	if foundation == null:
+		if FORGE.is_queued:
+			return
+		# Only placement can spend this blueprint. It never enters the stockpile.
+		if not is_instance_valid(_forge_aid_blueprint):
+			_forge_aid_blueprint = ContentGroup.new()
+			add_child(_forge_aid_blueprint)
+			_forge_aid_blueprint.add_slot(ContentSlotResource.new(0, get_blueprint(), 1, true, false))
+		if not _forge_aid_blueprint.has_all(FORGE.build_cost):
+			_forge_aid_blueprint.add(get_blueprint())
+		WorldPlacement.begin(FORGE, _forge_aid_blueprint)
+		return
+
+	var stockpile := Manager.instance.hub.stockpile
+	var requirements := get_materials()
+	foundation.quest.initialize()
+	var delivery := foundation.quest.progress_tracker
+	var contribution: Dictionary[ItemInfo, int] = {}
+	for item: ItemInfo in requirements:
+		contribution[item] = mini(requirements[item], stockpile.get_count(item))
+	if not stockpile.transfer_all_to(delivery, contribution):
+		return
+	for item: ItemInfo in requirements:
+		# Keep donated materials in the delivery tracker so they cannot be resold.
+		delivery.add(item, requirements[item] - contribution[item])
+	foundation.complete_delivery()
+
 func _get_materials_action() -> String:
 	var timber := _get_timber_commission()
 	var only_timber_missing := true
@@ -351,6 +394,8 @@ func _can_buy_supplies(item: ItemInfo, amount: int) -> bool:
 	return market != null and market.buy_inventory.get_count(item) >= amount and Manager.instance.hub.currency >= item.get_buy_value() * amount
 
 func get_step_text() -> String:
+	if stage in [Stage.FORGE_AID_BLUEPRINT, Stage.FORGE_AID_MATERIALS]:
+		return tr("CAMPAIGN_FORGE_AID_STEP")
 	if stage == Stage.WAIT_TIMBER and get_primary_action() == "market":
 		return tr("CAMPAIGN_FORGE_STEP_PREPARE")
 	if stage == Stage.MATERIALS:
@@ -371,6 +416,8 @@ func get_step_text() -> String:
 	return tr("CAMPAIGN_FORGE_STEP_%s" % Stage.keys()[stage])
 
 func get_guidance() -> String:
+	if stage in [Stage.FORGE_AID_BLUEPRINT, Stage.FORGE_AID_MATERIALS]:
+		return tr("CAMPAIGN_FORGE_AID_BLUEPRINT" if stage == Stage.FORGE_AID_BLUEPRINT else "CAMPAIGN_FORGE_AID_MATERIALS")
 	if stage == Stage.WAIT_TIMBER and get_primary_action() == "market":
 		var missing_iron := _get_missing_amount(IRON)
 		return tr("CAMPAIGN_FORGE_GUIDANCE_PREPARE") % missing_iron if missing_iron > 0 else tr("CAMPAIGN_FORGE_GUIDANCE_PREPARE_BLUEPRINT")
@@ -392,6 +439,8 @@ func get_guidance() -> String:
 
 func get_primary_action() -> String:
 	match stage:
+		Stage.FORGE_AID_BLUEPRINT, Stage.FORGE_AID_MATERIALS:
+			return "forge_aid"
 		Stage.FIND_TIMBER:
 			return ""
 		Stage.ORDER_TIMBER:
@@ -445,12 +494,20 @@ func get_destination(action: String) -> Node3D:
 	return null
 
 func can_perform_action(action: String) -> bool:
+	if action == "forge_aid":
+		return stage in [Stage.FORGE_AID_BLUEPRINT, Stage.FORGE_AID_MATERIALS] \
+			and not SaveGames.is_loading and is_instance_valid(settlement) \
+			and not settlement.has_service(&"Blacksmith") and _needs_forge_aid()
 	if action == "requests": return true
 	if action == "shipments": return get_trade_coord() != Vector3i.MAX
 	if action == "place_forge": return Manager.instance.hub.stockpile.has_all(FORGE.build_cost)
 	return action in ["stockpile", "commissions"] or HexBase.is_location_mapped(get_destination(action))
 
 func perform_action(action: String, dismiss_window_on_mark := true) -> void:
+	if action == "forge_aid":
+		if can_perform_action(action):
+			_use_forge_aid()
+		return
 	if action == "place_forge":
 		WorldPlacement.begin(FORGE, Manager.instance.hub.stockpile)
 		return

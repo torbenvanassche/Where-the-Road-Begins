@@ -923,6 +923,10 @@ locale/translations=PackedStringArray("res://translations/translations.en.transl
 
 3d/physics_engine="Jolt Physics"
 
+[player_reporting]
+
+youtrack_form_url="https://thunderhivestudios.youtrack.cloud/form/80c34cd1-926f-4f7e-95d0-969283a6ece6"
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0

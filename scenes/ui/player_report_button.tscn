@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/player_report_button.gd" id="1_button"]
+
+[node name="PlayerReport" type="Button"]
+visible = false
+custom_minimum_size = Vector2(0, 40)
+text = "PLAYER_REPORT"
+tooltip_text = "PLAYER_REPORT_TOOLTIP"
+script = ExtResource("1_button")

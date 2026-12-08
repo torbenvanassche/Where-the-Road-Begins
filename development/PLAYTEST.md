@@ -31,3 +31,10 @@ Use named manual slots, F5 quick save and F9 quick load. Pause → Checkpoints e
 Check successive crop cycles, repeated cancellations, save/load mid-order and shipment recall. The next crop must retain its own full water window. Closing any window must not stop work. Notice whether required actions, waiting reasons, income and longer-term goals are understandable without consulting the code.
 
 There is no bundled automated test suite. Inspect the game directly with development checkpoints and isolated user data.
+
+## Player feedback and bug reports
+
+1. Create a public Helpdesk project in [YouTrack Cloud](https://www.jetbrains.com/youtrack/helpdesk/). The free tier supports three support agents and unlimited reporters.
+2. In the project settings, open **Channels → Online Forms**. Use the default form or create one with a **Bug / Feedback** category. For bugs, ask for the game version, platform, steps to reproduce, and what the player expected to happen. [YouTrack online forms](https://www.jetbrains.com/help/youtrack/cloud/helpdesk-online-forms.html)
+3. Copy the form's **Direct link** into `youtrack_form_url` under `[player_reporting]` in `project.godot`. Use the public HTTPS link. **Feedback & Bug Reports** appears on the title and pause menus when configured.
+4. Open the form from both menus. Use a signed-out browser to confirm a player can submit with an email address, then confirm the ticket appears in Helpdesk. Players choose what they include in the form.

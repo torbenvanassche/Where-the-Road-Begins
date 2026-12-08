@@ -50,7 +50,11 @@ func _refresh() -> void:
 		$Body/Scroll/Content/Purpose.text = tr("CAMPAIGN_TIMBER_PURPOSE" if campaign.is_first_commission() else "CAMPAIGN_FORGE_PURPOSE")
 		step_label.text = campaign.get_step_text()
 		guidance_label.text = campaign.get_guidance()
-		if campaign.stage in [SettlementCampaign.Stage.WAIT_TIMBER, SettlementCampaign.Stage.BLUEPRINT, SettlementCampaign.Stage.PLACE_FOUNDATION, SettlementCampaign.Stage.MATERIALS, SettlementCampaign.Stage.CONSTRUCTION]:
+		if campaign.stage in [
+			SettlementCampaign.Stage.WAIT_TIMBER, SettlementCampaign.Stage.BLUEPRINT,
+			SettlementCampaign.Stage.PLACE_FOUNDATION, SettlementCampaign.Stage.MATERIALS,
+			SettlementCampaign.Stage.CONSTRUCTION, SettlementCampaign.Stage.FORGE_AID_MATERIALS,
+		]:
 			var requirements := campaign.get_current_requirements()
 			for item: ItemInfo in requirements:
 				_add_material(item, campaign.get_requirement_count(item), requirements[item])

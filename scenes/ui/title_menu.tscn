@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/scene_controllers/title_menu.gd" id="1_title"]
 
 [ext_resource type="PackedScene" path="res://scenes/ui/title_diorama.tscn" id="2_diorama"]
+[ext_resource type="PackedScene" path="res://scenes/ui/player_report_button.tscn" id="3_report"]
 
 [sub_resource type="SystemFont" id="Font_Title"]
 font_names = PackedStringArray("Georgia", "Liberation Serif", "DejaVu Serif")
@@ -128,6 +129,10 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 text = "PAUSE_SETTINGS"
+alignment = 0
+
+[node name="PlayerReport" parent="Layout/MenuColumn/Content/Card/Interior/MainActions" instance=ExtResource("3_report")]
+layout_mode = 2
 alignment = 0
 
 [node name="Separator" type="HSeparator" parent="Layout/MenuColumn/Content/Card/Interior/MainActions"]
