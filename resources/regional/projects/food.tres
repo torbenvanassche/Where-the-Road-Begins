@@ -8,12 +8,18 @@
 [ext_resource type="Texture2D" uid="uid://bix5dbvpno3l3" path="res://sprites/items/HA_ICON_05_Grain.png" id="ui_icon_0"]
 [ext_resource type="PackedScene" uid="uid://gqrs7vgqtha0" path="res://meshes/kay_fantasy_hexagon/decoration/props/sack.glb" id="visual"]
 [ext_resource type="Resource" uid="uid://b46nyvtvipor5" path="res://resources/item_info/wood_raw.tres" id="wood_raw"]
+[ext_resource type="Resource" path="res://resources/item_info/quartermaster_kit.tres" id="kit"]
+[ext_resource type="Script" path="res://scripts/helpers/progression_reward.gd" id="reward"]
 
 [sub_resource type="Resource" id="ui_effect_0"]
 script = ExtResource("ui_benefit")
 icon = ExtResource("ui_icon_0")
 value = "+1"
 label_key = "REQUEST_EXTRA_GRAIN"
+
+[sub_resource type="Resource" id="completion"]
+script = ExtResource("reward")
+recipes = Array[ExtResource("item")]([ExtResource("kit")])
 
 [resource]
 script = ExtResource("1")
@@ -39,7 +45,7 @@ ExtResource("seed_pouch"): 1
 })
 coin_cost = 15
 prestige_cost = 1
-recipe_unlock = "quartermaster_kit"
+completion_reward = SubResource("completion")
 reward_items = Dictionary[ExtResource("item"), int]({
 ExtResource("grain"): 3
 })

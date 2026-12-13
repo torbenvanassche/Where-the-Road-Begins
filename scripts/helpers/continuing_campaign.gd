@@ -112,6 +112,7 @@ func objective_met(objective: StoryObjective) -> bool:
 		StoryObjective.Condition.SETTLEMENT_SERVICE:
 			return is_instance_valid(manager.active_settlement) and manager.active_settlement.has_service(objective.target_id)
 		StoryObjective.Condition.JOURNAL_TASK: return manager.journal.is_task_completed(objective.target_id)
+		StoryObjective.Condition.INCIDENT_RESOLVED: return manager.regional.resolved_incidents.has(objective.target_id)
 	return false
 
 func objectives() -> Array[Dictionary]:
@@ -301,11 +302,11 @@ func _objective_commission(objective: StoryObjective) -> Quest:
 func _commission_matches_objective(quest: Quest, objective: StoryObjective) -> bool:
 	var kind := DiscoveryRandomizer.get_kind(quest.get_objective())
 	match objective.condition:
-		StoryObjective.Condition.ROUTE_REPAIRED:
+		StoryObjective.Condition.ROUTE_REPAIRED, StoryObjective.Condition.INCIDENT_RESOLVED:
 			var incident := Manager.instance.regional.active_incident
 			if incident != null and quest.location != null and quest.location.cube_id == incident.site and incident.definition.repair_types.has(quest.quest_key):
-				return true
-			return _is_maintenance(quest, kind)
+				return objective.condition == StoryObjective.Condition.ROUTE_REPAIRED or objective.target_id == incident.definition.id
+			return objective.condition == StoryObjective.Condition.ROUTE_REPAIRED and _is_maintenance(quest, kind)
 		StoryObjective.Condition.EXPEDITION_RETURNED:
 			return not _expedition_route(quest, kind).is_empty()
 		StoryObjective.Condition.HANDOVER_RETURNED:

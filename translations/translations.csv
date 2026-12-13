@@ -38,6 +38,7 @@ keys,en
 "REQUEST_REPAIR_DURATION","Repair time"
 "REQUEST_CRAFT_DURATION","Supply crafting"
 "QUEST_REQUEST_FORGE_REQUIRED","Open the blacksmith"
+"QUEST_REQUEST_STORY_REQUIRED","Story milestone required"
 "QUEST_REQUEST_ASSIGN_HINT","Post a guild commission to fulfil this villager's request."
 "QUEST_BOARD_VILLAGE_TAB","Village requests"
 "QUEST_BOARD_GUILD_TAB","Guild commissions"
@@ -1225,6 +1226,9 @@ PEOPLE_VIEW,View
 "COMMUNITY_NEED_PRESTIGE","Requires %d prestige."
 "COMMUNITY_NEED_COINS","Requires %d coins."
 "COMMUNITY_NEED_MATERIALS","Gather the remaining materials in the Stockpile."
+"COMMUNITY_STORY_REQUIREMENT","Complete the required story milestone."
+"COMMUNITY_REPAIR_REWARDS","Rewards for commissioning a repair"
+"COMMUNITY_FUNDED_REWARDS","Rewards for hiring local help"
 "COMMUNITY_COMPLETED",%s completed
 "COMMUNITY_WORK_RUNNING","Wait for the commission at this site to return."
 "COMMUNITY_INCIDENT_RESOLVED","%s resolved"

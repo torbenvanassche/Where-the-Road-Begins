@@ -81,6 +81,9 @@ func on_enter() -> void:
 	_availability_gate.request()
 
 func _allow_quest_creation_allowed() -> void:
+	if active_tab == "village":
+		_request_gate.request()
+		return
 	if active_tab != "guild" or SaveGames.is_loading:
 		return
 	create_quest_button.disabled = not _has_available_quests_to_create()
@@ -193,6 +196,7 @@ func _refresh_requests() -> void:
 		var state_text := tr("QUEST_REQUEST_COMPLETED") if state.completed else tr("QUEST_REQUEST_AVAILABLE")
 		if not state.completed:
 			if not regional.is_unlocked(): state_text = tr("QUEST_REQUEST_FORGE_REQUIRED")
+			elif not regional.story_block_reason(definition).is_empty(): state_text = tr("QUEST_REQUEST_STORY_REQUIRED")
 			elif state.blueprint_issued: state_text = tr("COMMUNITY_PLACE_BLUEPRINT" if regional.get_project_buildable(definition.id) == null else "COMMUNITY_FIND_FOUNDATION")
 			elif regional.completion_block_reason(definition.id).is_empty(): state_text = tr("QUEST_REQUEST_READY")
 			elif state.fieldwork_done: state_text = tr("QUEST_REQUEST_DELIVER_MATERIALS")

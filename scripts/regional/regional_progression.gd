@@ -49,10 +49,15 @@ func _on_campaign_changed() -> void:
 		queue_refresh()
 
 func get_next_project_id() -> String:
-	if projects.has(selected_project) and not projects[selected_project].completed: return selected_project
+	var selected := get_definition(selected_project)
+	if selected != null and not project_complete(selected_project) and story_block_reason(selected).is_empty(): return selected_project
+	var pending := ""
 	for definition: CommunityProjectDefinition in catalog.projects:
-		if not project_complete(definition.id): return definition.id
-	return catalog.projects[0].id
+		if project_complete(definition.id): continue
+		if story_block_reason(definition).is_empty(): return definition.id
+		if pending.is_empty(): pending = definition.id
+	if not pending.is_empty(): return pending
+	return catalog.projects[0].id if not catalog.projects.is_empty() else ""
 
 func _ensure_projects() -> void:
 	for definition: CommunityProjectDefinition in catalog.projects:
@@ -113,6 +118,15 @@ func completed_project_count() -> int:
 func project_complete(id: String) -> bool:
 	return projects.has(id) and projects[id].completed
 
+func story_block_reason(definition: CommunityProjectDefinition) -> String:
+	var state := projects[definition.id]
+	# Fieldwork and paid permits survive changes to the authored prerequisites.
+	if state.completed or state.blueprint_issued: return ""
+	for requirement: StoryObjective in definition.story_requirements:
+		if requirement != null and not Manager.instance.continuing.objective_met(requirement):
+			return tr(requirement.text if not requirement.text.is_empty() else "COMMUNITY_STORY_REQUIREMENT")
+	return ""
+
 func completion_block_reason(id: String, funded := false) -> String:
 	var definition := get_definition(id)
 	if definition == null or not is_unlocked(): return tr("COMMUNITY_FORGE_FIRST")
@@ -120,6 +134,8 @@ func completion_block_reason(id: String, funded := false) -> String:
 	if funded: return tr("COMMUNITY_NO_INSTANT_FUNDING")
 	if definition.construction != null and projects[id].blueprint_issued:
 		return tr("COMMUNITY_BUILD_FOUNDATION") if get_project_buildable(id) == null else tr("COMMUNITY_DELIVER_FOUNDATION")
+	var story_reason := story_block_reason(definition)
+	if not story_reason.is_empty(): return story_reason
 	if not projects[id].fieldwork_done: return tr("COMMUNITY_FIELDWORK_REQUIRED")
 	var hub := Manager.instance.hub
 	if hub.prestige < definition.prestige_cost: return tr("COMMUNITY_NEED_PRESTIGE") % definition.prestige_cost
@@ -196,10 +212,10 @@ func _grant_project_rewards(definition: CommunityProjectDefinition) -> void:
 	var hub := Manager.instance.hub
 	Manager.instance.reputation.reputation += definition.reputation_reward
 	Manager.instance.reputation.changed.emit()
-	if not definition.recipe_unlock.is_empty(): unlocked_recipes[definition.recipe_unlock] = true
 	hub.deposit_items(definition.reward_items)
 	Manager.instance.journal.unlock_entry("community_chapter")
 	Manager.instance.journal.complete_task("community_" + id)
+	grant_progression_reward(definition.completion_reward, GameUI.SUCCESS)
 	hub.record_activity(tr("COMMUNITY_COMPLETED") % definition.get_title())
 	Manager.instance.toast.notify_project_completed(definition)
 	queue_refresh()
@@ -299,7 +315,7 @@ func find_site(kind: String, quest_types: Array[String]) -> QuestObjective:
 
 func open_project_work(id: String) -> void:
 	var definition := get_definition(id)
-	if definition == null: return
+	if definition == null or not story_block_reason(definition).is_empty(): return
 	selected_project = id
 	var site := get_project_work_site(id)
 	if site == null:
@@ -326,6 +342,7 @@ func try_start_incident(from_story := false) -> bool:
 	if options.size() > 1 and rng.randf() < 0.5: options.reverse()
 	for definition: IncidentDefinition in options:
 		if definition == null or resolved_incidents.has(definition.id): continue
+		if not Manager.instance.continuing.meets_all(definition.story_requirements): continue
 		for site: QuestObjective in discoveries.sites:
 			if not is_instance_valid(site) or site.hex == null or not site.hex.is_explored: continue
 			if DiscoveryRandomizer.get_kind(site) != definition.site_kind or not definition.eligible_states.has(site.state_machine.get_current_state()): continue
@@ -376,7 +393,7 @@ func _finish_incident(commissioned: bool, crew: Array[String] = []) -> void:
 		var hex := Manager.instance.transport.get_grid().get_hex_at_cube_id(incident.site)
 		var site := hex.structure.instance as QuestObjective if hex != null and hex.structure != null else null
 		if site != null: site.apply_site_state(incident.previous_state)
-	if commissioned: Manager.instance.hub.add_currency(definition.coin_reward)
+	grant_progression_reward(definition.repair_reward if commissioned else definition.funded_reward, GameUI.SUCCESS)
 	Manager.instance.toast.notify_report(tr("COMMUNITY_INCIDENT_RESOLVED") % definition.get_title(), GameUI.SUCCESS)
 	changed.emit()
 

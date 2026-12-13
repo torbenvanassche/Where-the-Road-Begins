@@ -9,7 +9,11 @@ extends Resource
 @export var problem_state := ""
 @export var repair_types: Array[String] = []
 @export var funding_cost := 35
-@export var coin_reward := 20
+
+@export_group("Story Progress")
+@export var story_requirements: Array[StoryObjective] = []
+@export var repair_reward: ProgressionReward
+@export var funded_reward: ProgressionReward
 
 func get_title() -> String:
 	return tr(title_key)

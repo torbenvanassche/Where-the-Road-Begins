@@ -120,16 +120,27 @@ func _refresh_rewards(definition: CommunityProjectDefinition) -> void:
 		_fact(reward_items, item.texture, item.get_display_name(), "×%d" % int(definition.reward_items[item]))
 	if definition.reputation_reward > 0:
 		_fact(reward_items, REPUTATION, tr("GUILD_REPUTATION_LABEL"), "%+d" % definition.reputation_reward)
-	if not definition.recipe_unlock.is_empty():
-		var recipe_item := load("res://resources/item_info/%s.tres" % definition.recipe_unlock) as ItemInfo
-		if recipe_item != null:
-			_fact(reward_items, recipe_item.texture, tr("QUEST_REQUEST_RECIPE_REWARD") % recipe_item.get_display_name())
+	_add_progression_rewards(definition.completion_reward)
 	%RewardsCard.visible = reward_items.get_child_count() > 0
+
+func _add_progression_rewards(reward: ProgressionReward, heading := "") -> void:
+	if reward == null: return
+	var recipes: Array[ItemInfo] = []
+	for item: ItemInfo in reward.recipes:
+		if item != null and not item.recipe_unlock_key.is_empty(): recipes.append(item)
+	if reward.coins <= 0 and reward.prestige <= 0 and recipes.is_empty(): return
+	if not heading.is_empty(): _fact(reward_items, null, tr(heading))
+	if reward.coins > 0: _fact(reward_items, COIN, tr("GUILD_COINS_LABEL"), "%+d" % reward.coins)
+	if reward.prestige > 0: _fact(reward_items, PRESTIGE, tr("GUILD_PRESTIGE_LABEL"), "%+d" % reward.prestige)
+	for item: ItemInfo in recipes:
+		_fact(reward_items, item.texture, tr("QUEST_REQUEST_RECIPE_REWARD") % item.get_display_name())
 
 func _refresh_project_actions(definition: CommunityProjectDefinition, state: CommunityProjectState, regional: RegionalProgression) -> void:
 	var needs_forge := not state.completed and not regional.is_unlocked()
+	var story_reason := regional.story_block_reason(definition)
 	forge.visible = needs_forge
 	work.visible = not state.completed and not state.fieldwork_done
+	work.disabled = not story_reason.is_empty()
 	fund.hide()
 	work.text = "COMMUNITY_ARRANGE_WORK"
 	work.tooltip_text = tr("QUEST_REQUEST_ASSIGN_HINT")
@@ -143,6 +154,7 @@ func _refresh_project_actions(definition: CommunityProjectDefinition, state: Com
 			work.text = "QUEST_REQUEST_PREPARE_SOURCE"
 			work.tooltip_text = tr("QUEST_REQUEST_PREPARE_HINT")
 	work.tooltip_text += "\n" + tr("REQUEST_MATCHING_WORK") + ": " + _commission_names(definition)
+	if work.disabled: work.tooltip_text = story_reason
 
 	var reason := regional.completion_block_reason(request_id)
 	var has_blueprint := definition.construction != null and state.blueprint_issued
@@ -158,8 +170,8 @@ func _refresh_project_actions(definition: CommunityProjectDefinition, state: Com
 	recipe.visible = needed != null
 	if needed != null:
 		recipe.tooltip_text = needed.get_tooltip_text()
-	status.text = reason
-	status.visible = not reason.is_empty() and (state.completed or (not needs_forge and not work.visible and complete.disabled))
+	status.text = story_reason if not story_reason.is_empty() else reason
+	status.visible = work.disabled or (not reason.is_empty() and (state.completed or (not needs_forge and not work.visible and complete.disabled)))
 	_style_actions()
 
 func _refresh_incident(regional: RegionalProgression) -> void:
@@ -173,8 +185,9 @@ func _refresh_incident(regional: RegionalProgression) -> void:
 	request_label.text = tr(definition.description_key)
 	%Benefit.text = tr("QUEST_REQUEST_RESTORE_SOURCE")
 	_refresh_steps([{"text": tr("QUEST_REQUEST_REPAIR_SHORT"), "done": false}])
-	%RewardsCard.show()
-	_fact(reward_items, COIN, tr("GUILD_COINS_LABEL"), str(definition.coin_reward))
+	_add_progression_rewards(definition.repair_reward, "COMMUNITY_REPAIR_REWARDS" if definition.funded_reward != null else "")
+	_add_progression_rewards(definition.funded_reward, "COMMUNITY_FUNDED_REWARDS")
+	%RewardsCard.visible = reward_items.get_child_count() > 0
 	cost_card.show()
 	%ContributionHeading.text = "QUEST_REQUEST_INCIDENT_PAY"
 	%AmountsHeading.show()
@@ -185,6 +198,7 @@ func _refresh_incident(regional: RegionalProgression) -> void:
 	recipe.hide()
 	complete.hide()
 	work.show()
+	work.disabled = false
 	work.text = "COMMUNITY_ARRANGE_WORK"
 	work.tooltip_text = tr("QUEST_REQUEST_ASSIGN_HINT")
 	fund.show()

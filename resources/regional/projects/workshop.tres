@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" uid="uid://0h8dsmcmbcdd" path="res://meshes/kay_fantasy_hexagon/decoration/props/crate_A_small.glb" id="visual"]
 [ext_resource type="Resource" uid="uid://oowfm1lpkvm" path="res://resources/item_info/wood_log.tres" id="wood_log"]
 [ext_resource type="Resource" uid="uid://duoiqc12vrtx2" path="res://resources/item_info/work_supplies.tres" id="work_supplies"]
+[ext_resource type="Resource" path="res://resources/item_info/reinforced_tools.tres" id="tools"]
+[ext_resource type="Script" path="res://scripts/helpers/progression_reward.gd" id="reward"]
 
 [sub_resource type="Resource" id="ui_effect_0"]
 script = ExtResource("ui_benefit")
@@ -20,6 +22,10 @@ script = ExtResource("ui_benefit")
 icon = ExtResource("ui_icon_1")
 value = "-15%"
 label_key = "REQUEST_CRAFT_DURATION"
+
+[sub_resource type="Resource" id="completion"]
+script = ExtResource("reward")
+recipes = Array[ExtResource("item")]([ExtResource("tools")])
 
 [resource]
 script = ExtResource("1")
@@ -45,7 +51,7 @@ ExtResource("iron_ore"): 2,
 ExtResource("work_supplies"): 1
 })
 prestige_cost = 1
-recipe_unlock = "reinforced_tools"
+completion_reward = SubResource("completion")
 reward_items = Dictionary[ExtResource("item"), int]({
 ExtResource("work_supplies"): 2
 })

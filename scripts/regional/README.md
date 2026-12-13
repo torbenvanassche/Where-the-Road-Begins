@@ -44,15 +44,24 @@ using the existing equip/quest-modifier system, rather than cosmetic collectible
   site type. Intact/opportunity states are more common than broken states. The
   required starting forest/mine are restricted to usable variants. World seed and
   tile coordinate make rolls repeatable. Sites roll once when revealed.
-- `projects/*.tres`: residents, fieldwork choices, costs, benefits text, recipe
-  unlocks, immediate supplies and project prop. Work/crafting multipliers, bonus
+- `projects/*.tres` defines residents, fieldwork choices, costs, benefit text,
+  story prerequisites, completion rewards, supplies and the project prop. Work/crafting multipliers, bonus
   loot, objective/exploration keys and improvement transforms are configured here.
   Managers apply these typed settings without branching on project IDs.
 - `resources/quest_profiles/regional_*.tres`: new commission approaches, costs,
   duration, outcome loot, service fees and standing rewards. Existing profiles
   have also been balanced and gained explicit consequence text.
-- `incidents/*.tres`: eligible source states, temporary problem state, repair
-  commissions, local-worker cost and completion reward.
+- `incidents/*.tres` defines story prerequisites, eligible source states, the
+  temporary problem state, repair commissions and the local-worker cost. Repair
+  Reward and Funded Reward control the two ways to resolve an incident.
+- Story Requirements use existing `StoryObjective` resources. For a project,
+  Text gives the translated prerequisite in the request window. Existing
+  fieldwork still counts after the prerequisite is met, and issued permits stay
+  usable. For an incident, prerequisites are checked before it starts. An
+  Incident Resolved objective uses the incident ID and accepts either resolution.
+- Assign `ProgressionReward` resources to grant coins, prestige, journal entries
+  or tasks, and recipe unlocks. A construction project's reward is granted when
+  construction finishes.
 - `RegionalProgression.incident_interval`: simulation seconds between requests
   (default 180). Time pauses with the game. Requests only begin after one completed
   project and three returned commissions. One active request at a time, no

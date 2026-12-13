@@ -26,13 +26,16 @@ extends Resource
 @export var coin_cost := 20
 @export var prestige_cost := 2
 @export var reputation_reward := 2
-@export var recipe_unlock := ""
 @export var reward_items: Dictionary[ItemInfo, int] = {}
 @export var blueprint: ItemInfo
 @export var construction: PlaceableStructureInfo
 @export var visual: PackedScene
 @export var improvement_position := Vector3.ZERO
 @export var improvement_scale := 0.8
+
+@export_group("Story Progress")
+@export var story_requirements: Array[StoryObjective] = []
+@export var completion_reward: ProgressionReward
 
 func get_title() -> String:
 	return tr(title_key)

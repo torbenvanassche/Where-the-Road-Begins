@@ -1,5 +1,11 @@
 [gd_resource type="Resource" script_class="IncidentDefinition" format=3]
 [ext_resource type="Script" path="res://scripts/regional/incident_definition.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/helpers/progression_reward.gd" id="reward"]
+
+[sub_resource type="Resource" id="repair"]
+script = ExtResource("reward")
+coins = 20
+
 [resource]
 script = ExtResource("1")
 id = "silted_spring"
@@ -10,4 +16,4 @@ eligible_states = Array[String](["FRESH"])
 problem_state = "TAINTED"
 repair_types = Array[String](["purify", "maintain"])
 funding_cost = 35
-coin_reward = 20
+repair_reward = SubResource("repair")

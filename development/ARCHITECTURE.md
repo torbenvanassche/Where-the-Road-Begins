@@ -86,7 +86,7 @@ saves without `generation_version` use version 1; new worlds use version 2.
 3. Keep order IDs stable for saved deliveries. Move withdrawn requests to
    Retired Orders so older journeys can still display them.
 
-## Add a community project
+## Add a village project or incident
 
 1. Create a `CommunityProjectDefinition` resource with a stable unique ID.
 2. Set its author, objective/exploration translation keys, site kind, accepted
@@ -96,16 +96,15 @@ saves without `generation_version` use version 1; new worlds use version 2.
    `bonus_items`. Configure crafting through `crafting_item_ids` and its multiplier.
    Matching duration effects use the strongest benefit rather than multiplying
    overlapping discounts; matching item bonuses add together.
-4. Set a recipe unlock if needed, plus the visual, position and scale of the
-   completed improvement. Add compact `CommunityBenefit` UI entries describing
-   the same effects. Keep these captions synchronized with the configured values.
-5. Append the resource to `resources/regional/catalog.tres`. Register new item
+4. Add Story Requirements for milestones the player must reach first. Assign a
+   Completion Reward for coins, prestige, journal progress, or recipe unlocks.
+   For an incident resource, use Repair Reward and Funded Reward for its two
+   resolution paths. An Incident Resolved objective refers to the incident by ID.
+5. Set the visual, position and scale of a completed improvement. Add compact
+   `CommunityBenefit` entries describing any permanent effects.
+6. Append the resource to `resources/regional/catalog.tres`. Register new item
    resources with the game-content catalog. Existing saves initialize missing
    project states; never rename shipped IDs without a migration.
-
-These settings no longer require branches in the crafting manager, project UI,
-reward calculations or improvement presentation. New *types* of effects still
-need a deliberate gameplay implementation and corresponding persistence/tests.
 
 ## Add a commission or delivery
 
