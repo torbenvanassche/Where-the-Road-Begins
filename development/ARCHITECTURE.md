@@ -11,6 +11,7 @@ depend on a specific journal tab or a particular window being open.
 | Scene/item discovery | `GameContentCatalog`, `DataManager` | Explicit resources in `resources/catalogs/default_game_content.tres` |
 | Story and unlocks | `SettlementCampaign`, `ContinuingCampaign`, `RegionalProgression` | `resources/campaign/` and the Story Progress fields on quest profiles |
 | Conversations | `StoryConversations`, `StoryLine` | `resources/campaign/story_conversations.tres` and `translations/translations.csv` |
+| Trade orders | `TransportManager` | `resources/shipments/trade_catalog.tres` and individual shipment requests |
 | World generation | `HexGrid`, `MainGrid`, `StarterLayoutPlan`, `GenerationBudget` | Versioned terrain constraints, budgeted searches and finite world/pacing settings; see `WORLD_GENERATION.md` |
 | NPC work | `QuestManager`, `QuestPostingService`, `OperationManager` | Quest profiles, supplies, outcomes, role requirements |
 | World sites | `QuestObjective` subclasses | State-specific behaviours and occupation rules |
@@ -70,6 +71,20 @@ saves without `generation_version` use version 1; new worlds use version 2.
   supports `{rank}` and `{job}`. The forge reaction uses `{coins}`.
   Expedition and handover support `{crew}`, `{site}`, and `{job}`.
   Handover also supports `{mentor}`.
+
+## Add a trade order
+
+1. Duplicate a `ShipmentRequest` from `resources/shipments/`. Give it a unique
+   ID, title, description, cargo, and payout. Story Requirements can gate the
+   order on a service, a commission, or another story milestone. Requirement Hint
+   explains that prerequisite in the Trade window.
+2. Open `trade_catalog.tres`. Add the request to Partnership Orders for a step
+   in the village's first trade sequence. The village becomes a partner after
+   all these orders are delivered. Add a request to Repeat Orders to put it in
+   the village's rotation. The rotation skips orders whose requirements are unmet.
+   The Opening Journal fields can supply a tailored objective and guidance.
+3. Keep order IDs stable for saved deliveries. Move withdrawn requests to
+   Retired Orders so older journeys can still display them.
 
 ## Add a community project
 

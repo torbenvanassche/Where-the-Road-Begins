@@ -29,6 +29,7 @@ func _ready() -> void:
 	Manager.instance.transport.changed.connect(_queue_refresh)
 	Manager.instance.hub.changed.connect(_queue_refresh)
 	Manager.instance.hub.mapped_changed.connect(_queue_refresh)
+	Manager.instance.quests.quest_availability_changed.connect(_queue_refresh)
 	_refresh()
 
 func _queue_refresh() -> void:
@@ -76,6 +77,11 @@ func _refresh() -> void:
 	if not exists: return
 	destinations.select(_coords.find(selected))
 	var request := transport.get_request(selected)
+	var has_order := request != null
+	if not has_order:
+		request = ShipmentRequest.new()
+		request.title_key = "SHIPMENT_NO_ORDER"
+	%RequestBody.visible = has_order
 	var record := transport.get_record(selected)
 	var shipment: ShipmentJourney = transport.active_shipment
 	var this_shipment: bool = not shipment.is_empty() and shipment.destination == selected
@@ -86,10 +92,11 @@ func _refresh() -> void:
 	%CoinReward.set_amount(int(shipment.payment) if this_shipment else request.payment)
 	%ReputationReward.set_amount(int(shipment.reputation) if this_shipment else request.reputation_reward, true)
 	%InfluenceReward.set_amount(1, true)
-	%PrestigeReward.set_amount(1, true)
-	%Partnership.visible = request == TransportManager.PARTNERSHIP_REQUEST
+	%PrestigeReward.set_amount(request.prestige_reward, true)
+	var final_order := transport.trade_catalog.final_partnership_order()
+	%Partnership.visible = final_order != null and request.id == final_order.id
 	%Partnership.tooltip_text = tr("SHIPMENT_PARTNER_BENEFIT")
-	var has_relationship := transport.has_first_delivery(selected)
+	var has_relationship := transport.has_first_delivery(selected) or transport.is_partner(selected)
 	%Standing.visible = has_relationship
 	%Standing.text = transport.get_relationship_text(selected) if has_relationship else ""
 	%Standing.tooltip_text = tr("SHIPMENT_STANDING_RELATION") % [%Standing.text, record.completed, record.influence] if has_relationship else ""
@@ -124,17 +131,20 @@ func _refresh() -> void:
 	var blocked_reason := transport.dispatch_block_reason(selected)
 	%Dispatch.disabled = not blocked_reason.is_empty()
 	%Dispatch.tooltip_text = blocked_reason
-	%Dispatch.visible = record.phase == "available"
+	%Dispatch.visible = record.phase == "available" and has_order
+	var next_order := transport.get_next_order(selected) if record.phase == "fulfilled" else null
 	%NextRequest.visible = record.phase == "fulfilled"
-	%NextRequest.text = tr("SHIPMENT_PREPARE_EQUIPMENT" if transport.has_first_delivery(selected) and not transport.is_partner(selected) else "SHIPMENT_NEXT_REQUEST")
-	%NextRequest.disabled = not shipment.is_empty()
+	%NextRequest.text = tr(next_order.prepare_label if next_order != null and not next_order.prepare_label.is_empty() else "SHIPMENT_NEXT_REQUEST")
+	%NextRequest.disabled = not shipment.is_empty() or next_order == null
+	%NextRequest.tooltip_text = tr("SHIPMENT_NO_ORDER") if next_order == null else ""
 	%Recall.visible = this_shipment and shipment.phase == "outbound"
 	%Resume.visible = this_shipment and shipment.blocked
 	%Locate.visible = true
-	%Materials.visible = record.phase != "fulfilled" and (not this_shipment or shipment.phase == "outbound")
+	%Materials.visible = has_order and record.phase != "fulfilled" and (not this_shipment or shipment.phase == "outbound")
 	if this_shipment:
 		%Status.text = tr("SHIPMENT_ROUTE_BLOCKED") if shipment.blocked else tr("SHIPMENT_PHASE_" + str(shipment.phase).to_upper()) % ceili(transport.remaining_seconds())
-	elif record.phase == "fulfilled": %Status.text = tr("SHIPMENT_PARTNER_FULFILLED" if transport.is_partner(selected) else "SHIPMENT_FIRST_FULFILLED")
+	elif record.phase == "fulfilled":
+		%Status.text = tr("SHIPMENT_PARTNER_FULFILLED" if transport.is_partner(selected) else "SHIPMENT_ORDER_FULFILLED")
 	else:
 		var path := transport.route_to(selected)
 		%Status.text = tr("SHIPMENT_ROUTE_PREVIEW") % maxi(0, path.size() - 1) if not path.is_empty() else tr("SHIPMENT_NO_ROUTE")

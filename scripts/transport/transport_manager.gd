@@ -3,10 +3,8 @@ extends Node
 
 signal changed()
 signal journey_progress_changed()
-const REQUESTS := [preload("res://resources/shipments/workshop_supplies.tres"), preload("res://resources/shipments/travel_supplies.tres")]
-const PARTNERSHIP_REQUEST := preload("res://resources/shipments/village_equipment.tres")
-
 @export var carrier: TransportCarrier = preload("res://resources/shipments/packhorse.tres")
+@export var trade_catalog: TradeCatalog
 var villages: Dictionary[Vector3i, VillageTradeRecord] = {}
 var active_shipment := ShipmentJourney.new()
 var last_error := ""
@@ -20,6 +18,8 @@ const STABLE_ROUTE_VERSION := 1
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	if trade_catalog == null:
+		trade_catalog = load("res://resources/shipments/trade_catalog.tres") as TradeCatalog
 	_connect_discovery.call_deferred()
 
 func _connect_discovery() -> void:
@@ -94,35 +94,55 @@ func _normalise_record(coord: Vector3i) -> void:
 	var record := villages[coord]
 	# Older saves rotated two requests by cycle. Never reinterpret an old cargo
 	# as the new crafted delivery, or grant partnership from a delivery count.
-	if record.request_id.is_empty():
-		record.request_id = REQUESTS[record.cycle % REQUESTS.size()].id
 	if not active_shipment.is_empty() and active_shipment.destination == coord and active_shipment.request_id.is_empty():
+		if record.request_id.is_empty():
+			var legacy := VillageTradeRecord.LEGACY_ORDER_IDS
+			record.request_id = legacy[posmod(record.cycle, legacy.size())]
 		active_shipment.request_id = record.request_id
 
 func has_first_delivery(coord: Vector3i) -> bool:
-	return get_record(coord).deliveries.get(REQUESTS[0].id, 0) > 0
+	var first := trade_catalog.first_partnership_order()
+	return first != null and get_record(coord).deliveries.get(first.id, 0) > 0
 
 func is_partner(coord: Vector3i) -> bool:
-	return has_first_delivery(coord) and get_record(coord).deliveries.get(PARTNERSHIP_REQUEST.id, 0) > 0
+	var record := get_record(coord)
+	return record.partnership_reward_applied or (trade_catalog.first_partnership_order() != null and trade_catalog.pending_partnership_order(record.deliveries) == null)
 
 func get_relationship_text(coord: Vector3i) -> String:
 	if is_partner(coord): return tr("SHIPMENT_RELATION_PARTNER")
 	if has_first_delivery(coord): return tr("SHIPMENT_RELATION_TRUSTED")
 	return tr("SHIPMENT_RELATION_KNOWN") if is_village_discovered(coord) else tr("SHIPMENT_RELATION_UNKNOWN")
 
-func _request_by_id(request_id: String) -> ShipmentRequest:
-	if request_id == PARTNERSHIP_REQUEST.id: return PARTNERSHIP_REQUEST
-	var partner_request := TradeDemand.by_id(request_id)
-	if partner_request != null: return partner_request
-	for request: ShipmentRequest in REQUESTS:
-		if request.id == request_id: return request
-	return REQUESTS[0]
+func get_repeat_order(id: String) -> ShipmentRequest:
+	for order: ShipmentRequest in trade_catalog.repeat_orders:
+		if order != null and order.id == id: return order
+	return null
+
+func get_pending_partnership_order(coord: Vector3i) -> ShipmentRequest:
+	return null if is_partner(coord) else trade_catalog.pending_partnership_order(get_record(coord).deliveries)
+
+func _requirements_met(order: ShipmentRequest) -> bool:
+	return Manager.instance.continuing.meets_all(order.story_requirements)
+
+func _next_repeat_cycle(coord: Vector3i, first_cycle: int) -> int:
+	var orders := trade_catalog.repeat_orders
+	for cycle in range(first_cycle, first_cycle + orders.size()):
+		var order := orders[TradeDemand.rotation_index(coord, cycle, orders.size())]
+		if order != null and not order.id.is_empty() and _requirements_met(order): return cycle
+	return -1
+
+func _repeat_at(coord: Vector3i, cycle: int) -> ShipmentRequest:
+	var orders := trade_catalog.repeat_orders
+	return orders[TradeDemand.rotation_index(coord, cycle, orders.size())] if cycle >= 0 else null
+
+func get_next_order(coord: Vector3i) -> ShipmentRequest:
+	if not is_partner(coord): return get_pending_partnership_order(coord)
+	return _repeat_at(coord, _next_repeat_cycle(coord, get_record(coord).cycle + 1))
 
 func register_discovered_village(coord: Vector3i) -> void:
 	if not is_village_discovered(coord): return
 	if not villages.has(coord):
 		villages[coord] = VillageTradeRecord.new()
-		villages[coord].request_id = REQUESTS[0].id
 		if not SaveGames.is_loading: Manager.instance.hub.record_activity(tr("SHIPMENT_CONTACT_NOTICE"))
 		sync_journal()
 		changed.emit()
@@ -130,12 +150,31 @@ func register_discovered_village(coord: Vector3i) -> void:
 func get_request(coord: Vector3i) -> ShipmentRequest:
 	var record := get_record(coord)
 	if not active_shipment.is_empty() and active_shipment.destination == coord:
-		return _request_by_id(active_shipment.request_id)
-	var request := _request_by_id(record.request_id)
-	if TradeDemand.by_id(record.request_id) != null:
+		return _active_order()
+	var request := trade_catalog.find_order(record.request_id)
+	if record.phase == "available":
+		if is_partner(coord):
+			if request == null or get_repeat_order(request.id) == null or not _requirements_met(request):
+				request = _repeat_at(coord, _next_repeat_cycle(coord, record.cycle))
+		elif request == null or not trade_catalog.retired_orders.has(request):
+			request = get_pending_partnership_order(coord)
+	if request != null and get_repeat_order(request.id) != null:
 		request = request.duplicate()
 		request.payment = TradeDemand.bonus_payment(request.payment, Manager.instance.reputation.reputation, record.influence)
 	return request
+
+func _active_order() -> ShipmentRequest:
+	var order := trade_catalog.find_order(active_shipment.request_id)
+	var quest := active_shipment.quest
+	if quest == null and order != null: return order
+	order = order.duplicate() if order != null else ShipmentRequest.new()
+	order.id = active_shipment.request_id
+	order.cargo = active_shipment.cargo if quest == null else quest.required_cargo
+	if quest != null:
+		order.title_key = str(quest.context.get("title_key", order.title_key))
+		order.prestige_reward = quest.get_prestige_reward()
+	if order.title_key.is_empty(): order.title_key = order.id.capitalize()
+	return order
 
 func _home_hex() -> HexBase:
 	var grid := get_grid()
@@ -163,13 +202,14 @@ func dispatch_block_reason(coord: Vector3i) -> String:
 	if not is_village_discovered(coord): return tr("SHIPMENT_DISCOVER_FIRST")
 	if not active_shipment.is_empty(): return tr("SHIPMENT_CARRIER_BUSY")
 	if get_record(coord).phase != "available": return tr("SHIPMENT_ALREADY_DELIVERED")
-	if get_request(coord) == PARTNERSHIP_REQUEST:
-		if not has_first_delivery(coord): return tr("SHIPMENT_FIRST_DELIVERY_REQUIRED")
-		if not Manager.instance.active_settlement.has_service(&"Blacksmith"): return tr("SHIPMENT_BLACKSMITH_REQUIRED")
-	if cargo_size(get_request(coord)) > carrier.capacity: return tr("SHIPMENT_OVER_CAPACITY")
+	var request := get_request(coord)
+	if request == null: return tr("SHIPMENT_NO_ORDER")
+	if not _requirements_met(request):
+		return tr(request.requirement_hint if not request.requirement_hint.is_empty() else "SHIPMENT_STORY_REQUIREMENT")
+	if cargo_size(request) > carrier.capacity: return tr("SHIPMENT_OVER_CAPACITY")
 	if _home_hex() == null or _arrival_hex(coord) == null: return tr("SHIPMENT_NO_STABLE")
 	if route_to(coord).is_empty(): return tr("SHIPMENT_NO_ROUTE")
-	if not Manager.instance.hub.stockpile.has_all(get_request(coord).cargo): return tr("SHIPMENT_MISSING_CARGO")
+	if not Manager.instance.hub.stockpile.has_all(request.cargo): return tr("SHIPMENT_MISSING_CARGO")
 	return ""
 
 func cargo_size(request: ShipmentRequest) -> int:
@@ -204,7 +244,14 @@ func dispatch(coord: Vector3i) -> bool:
 		last_error = tr("SHIPMENT_MISSING_CARGO")
 		return false
 	_ensure_shipment_quest()
-	villages[coord].phase = "outbound"
+	var record := villages[coord]
+	record.request_id = request.id
+	if get_repeat_order(request.id) != null:
+		# Keep the rotation cursor on the order that was actually dispatched.
+		var orders := trade_catalog.repeat_orders
+		var offset := posmod(orders.find(get_repeat_order(request.id)) - TradeDemand.rotation_index(coord, record.cycle, orders.size()), orders.size())
+		record.cycle += offset
+	record.phase = "outbound"
 	_ensure_carrier_visual()
 	_carrier_visual.global_position = active_shipment.position
 	_carrier_visual.get_node("Cargo").visible = true
@@ -215,9 +262,12 @@ func dispatch(coord: Vector3i) -> bool:
 func next_request(coord: Vector3i) -> bool:
 	if not active_shipment.is_empty() or not villages.has(coord) or villages[coord].phase != "fulfilled": return false
 	_normalise_record(coord)
-	villages[coord].cycle += 1
-	villages[coord].request_id = PARTNERSHIP_REQUEST.id if has_first_delivery(coord) and not is_partner(coord) else TradeDemand.next_for(coord, villages[coord].cycle).id
-	villages[coord].phase = "available"
+	var order := get_next_order(coord)
+	if order == null: return false
+	var record := villages[coord]
+	record.cycle = _next_repeat_cycle(coord, record.cycle + 1) if is_partner(coord) else record.cycle + 1
+	record.request_id = order.id
+	record.phase = "available"
 	changed.emit()
 	return true
 

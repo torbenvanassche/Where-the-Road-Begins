@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TradeCatalog" format=3]
+
+[ext_resource type="Script" path="res://scripts/transport/trade_catalog.gd" id="catalog"]
+[ext_resource type="Script" path="res://scripts/transport/shipment_request.gd" id="order"]
+[ext_resource type="Resource" path="res://resources/shipments/workshop_supplies.tres" id="repairs"]
+[ext_resource type="Resource" path="res://resources/shipments/village_equipment.tres" id="equipment"]
+[ext_resource type="Resource" path="res://resources/shipments/partner_provisions.tres" id="provisions"]
+[ext_resource type="Resource" path="res://resources/shipments/partner_tools.tres" id="tools"]
+[ext_resource type="Resource" path="res://resources/shipments/partner_water.tres" id="water"]
+[ext_resource type="Resource" path="res://resources/shipments/travel_supplies.tres" id="legacy"]
+
+[resource]
+script = ExtResource("catalog")
+partnership_orders = Array[ExtResource("order")]([ExtResource("repairs"), ExtResource("equipment")])
+repeat_orders = Array[ExtResource("order")]([ExtResource("provisions"), ExtResource("tools"), ExtResource("water")])
+retired_orders = Array[ExtResource("order")]([ExtResource("legacy")])

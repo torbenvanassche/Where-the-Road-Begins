@@ -6,6 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = "workshop_supplies"
+campaign_step = "CAMPAIGN_TRADE_STEP_FIRST_SHIPMENT"
+campaign_guidance = "CAMPAIGN_TRADE_GUIDANCE_FIRST_SHIPMENT"
 title_key = "SHIPMENT_WORKSHOP_TITLE"
 description_key = "SHIPMENT_WORKSHOP_DESCRIPTION"
 cargo = Dictionary[ExtResource("2"), int]({ExtResource("3"): 3, ExtResource("4"): 1})

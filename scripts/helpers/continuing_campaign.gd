@@ -270,7 +270,7 @@ func record_incident(title_key: String, commissioned: bool, crew: Array[String])
 
 func record_delivery(request_id: String) -> void:
 	if not repeat_order_key.is_empty(): return
-	var request := TradeDemand.by_id(request_id)
+	var request := Manager.instance.transport.get_repeat_order(request_id)
 	if request == null: return
 	repeat_order_key = request.title_key
 	queue_refresh()
@@ -286,7 +286,7 @@ func _has_repeat_delivery() -> bool:
 	if not repeat_order_key.is_empty(): return true
 	for record: VillageTradeRecord in Manager.instance.transport.villages.values():
 		for id: String in record.deliveries:
-			if record.deliveries[id] > 0 and TradeDemand.by_id(id) != null: return true
+			if record.deliveries[id] > 0 and Manager.instance.transport.get_repeat_order(id) != null: return true
 	return false
 
 func _objective_commission(objective: StoryObjective) -> Quest:

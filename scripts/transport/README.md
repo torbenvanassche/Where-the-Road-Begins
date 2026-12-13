@@ -21,7 +21,7 @@ and influence. The blacksmith must be open before dispatching this request.
 Deliver both requests to the same village to become trade partners. Its market
 unlocks six grain and replenishes its existing stock; extra goods crates appear
 beside the stall. Further optional deliveries replenish stocks up to their normal
-limits. The old timber/iron and rations/timber requests then alternate. Buying,
+limits. Provisions, workshop stock, and water requests then rotate. Buying,
 reopening the market, returning home, and loading a checkpoint do not refill stock.
 There are no deadlines, automatic repeat orders, or random losses in this version.
 

@@ -198,8 +198,11 @@ func record_opening_survey(revealed: Array[Vector3i], crew: String) -> void:
 
 func record_opening_delivery(shipment: ShipmentJourney) -> void:
 	if _chapter_completion_announced: return
-	var partnership := shipment.request_id == TransportManager.PARTNERSHIP_REQUEST.id
-	if not partnership and shipment.request_id != TransportManager.REQUESTS[0].id: return
+	var transport := Manager.instance.transport
+	var last := transport.trade_catalog.final_partnership_order()
+	var partnership := last != null and shipment.request_id == last.id and transport.is_partner(shipment.destination)
+	var first := transport.trade_catalog.first_partnership_order()
+	if not partnership and (first == null or shipment.request_id != first.id): return
 	var crews: Array[String] = []
 	for coord: Vector3i in shipment.route:
 		var crew: String = _opening_surveyors.get(coord, "")
@@ -388,15 +391,19 @@ func get_requirement_rows() -> Array[Dictionary]:
 
 func get_current_requirements() -> Dictionary[ItemInfo, int]:
 	if is_forge_chapter(): return get_materials()
-	if stage == Stage.CRAFT_SHIPMENT: return TransportManager.PARTNERSHIP_REQUEST.cargo
-	if stage == Stage.FIRST_SHIPMENT: return Manager.instance.transport.get_request(get_trade_coord()).cargo
+	var order := _opening_trade_order()
+	if order != null: return order.cargo
 	return {}
+
+func _opening_trade_order() -> ShipmentRequest:
+	if not stage in [Stage.CRAFT_SHIPMENT, Stage.FIRST_SHIPMENT]: return null
+	return Manager.instance.transport.get_pending_partnership_order(get_trade_coord())
 
 func requirements_loaded() -> bool:
 	var shipment := Manager.instance.transport.active_shipment
 	if shipment.is_empty() or shipment.destination != get_trade_coord() or shipment.phase != "outbound": return false
-	var wanted := TransportManager.PARTNERSHIP_REQUEST.id if stage == Stage.CRAFT_SHIPMENT else TransportManager.REQUESTS[0].id
-	return shipment.request_id == wanted
+	var order := _opening_trade_order()
+	return order != null and shipment.request_id == order.id
 
 func get_requirement_count(item: ItemInfo) -> int:
 	if requirements_loaded(): return int(Manager.instance.transport.active_shipment.cargo.get(item, 0))
@@ -587,6 +594,8 @@ func get_step_text() -> String:
 		var requirement := get_unmet_requirement()
 		return tr(requirement.text) if requirement != null else ""
 	if stage == Stage.COMPLETE: return Manager.instance.continuing.next_objective().get("text", "")
+	var order := _opening_trade_order()
+	if order != null: return tr(order.campaign_step if not order.campaign_step.is_empty() else order.title_key)
 	if not is_forge_chapter(): return tr("CAMPAIGN_TRADE_STEP_%s" % Stage.keys()[stage])
 	return tr("CAMPAIGN_FORGE_STEP_%s" % Stage.keys()[stage])
 
@@ -615,6 +624,8 @@ func get_guidance() -> String:
 	if stage == Stage.COMPLETE: return tr("NETWORK_GUIDANCE")
 	if not is_forge_chapter():
 		if requirements_loaded(): return tr("CAMPAIGN_TRADE_GUIDANCE_DELIVERING")
+		var order := _opening_trade_order()
+		if order != null: return tr(order.campaign_guidance if not order.campaign_guidance.is_empty() else order.description_key)
 		return tr("CAMPAIGN_TRADE_GUIDANCE_%s" % Stage.keys()[stage])
 	return tr("CAMPAIGN_FORGE_GUIDANCE_%s" % Stage.keys()[stage])
 
@@ -654,10 +665,11 @@ func get_primary_action() -> String:
 			return "foundation"
 		Stage.MEET_VILLAGE:
 			return "board"
-		Stage.FIRST_SHIPMENT:
+		Stage.FIRST_SHIPMENT, Stage.CRAFT_SHIPMENT:
+			var order := _opening_trade_order()
+			if order != null and not order.missing_cargo_action.is_empty() and not requirements_loaded() and not Manager.instance.hub.stockpile.has_all(order.cargo):
+				return order.missing_cargo_action
 			return "shipments"
-		Stage.CRAFT_SHIPMENT:
-			return "shipments" if requirements_loaded() or Manager.instance.hub.stockpile.has_all(get_current_requirements()) else "blacksmith"
 		_:
 			return "village"
 
