@@ -1,6 +1,9 @@
 class_name Quest extends Resource
 
 const Preparation := preload("res://scripts/quests/expedition_preparation.gd")
+const DRAFT_AUTHOR := "story_draft_author"
+const DRAFT_AUTHOR_ID := "story_draft_author_id"
+const ARRIVAL_HARVESTER := "arrival_harvester"
 
 enum QuestState {
 	WAITING,
@@ -265,6 +268,13 @@ func get_guaranteed_member_pay(offer: int) -> int:
 func get_profile() -> QuestProfile:
 	var objective := get_objective()
 	return objective.get_profile(quest_key) if objective != null else null
+
+func get_crew_names() -> Array[String]:
+	var names: Array[String] = []
+	for npc: NPC in party:
+		if is_instance_valid(npc):
+			names.append(npc.get_display_name())
+	return names
 
 func get_display_name() -> String:
 	var profile := get_profile()

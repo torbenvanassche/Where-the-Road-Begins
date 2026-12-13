@@ -52,12 +52,6 @@ func _update_door_collision() -> void:
 	# Keep the gate posts solid and clear the door once it is fully open.
 	_door_body.collision_layer = 0 if at_max else 1
 
-func open_for_traveller() -> bool:
-	if not at_max:
-		if not can_interact(): return false
-		interact()
-	return tween == null or not tween.is_running()
-
 func _get_village() -> Settlement:
 	var parent := get_parent()
 	while parent != null:

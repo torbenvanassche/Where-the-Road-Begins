@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="StoryChapterDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/helpers/story_chapter_definition.gd" id="chapter"]
+[ext_resource type="Script" path="res://scripts/helpers/story_objective.gd" id="objective"]
+[ext_resource type="Script" path="res://scripts/helpers/progression_reward.gd" id="reward"]
+
+[sub_resource type="Resource" id="repair"]
+script = ExtResource("objective")
+text = "STORY_NETWORK_REPAIR"
+condition = 0
+action = "story_incident"
+
+[sub_resource type="Resource" id="order"]
+script = ExtResource("objective")
+text = "STORY_NETWORK_ORDER"
+condition = 1
+action = "shipments"
+
+[sub_resource type="Resource" id="completion"]
+script = ExtResource("reward")
+coins = 75
+prestige = 2
+notice = "NETWORK_COMPLETE"
+
+[resource]
+script = ExtResource("chapter")
+id = "network"
+title = "STORY_NETWORK_TITLE"
+purpose = "STORY_NETWORK_PURPOSE"
+guidance = "STORY_NETWORK_GUIDANCE"
+veteran_note = "STORY_NETWORK_NOTE"
+objectives = Array[ExtResource("objective")]([SubResource("repair"), SubResource("order")])
+completion_reward = SubResource("completion")
+offer_parallel_trade = true

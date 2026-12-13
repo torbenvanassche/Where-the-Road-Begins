@@ -1,8 +1,23 @@
-[gd_resource type="Resource" script_class="OpeningChapterDefinition" load_steps=2 format=3]
-[ext_resource type="Script" path="res://scripts/helpers/opening_chapter_definition.gd" id="1"]
+[gd_resource type="Resource" script_class="OpeningChapterDefinition" format=3 uid="uid://cann1uprut7ee"]
+
+[ext_resource type="Script" uid="uid://btej6130ujquq" path="res://scripts/helpers/opening_chapter_definition.gd" id="1"]
+[ext_resource type="Script" uid="uid://hqrbkxucxhni" path="res://scripts/helpers/story_objective.gd" id="1_7e6s2"]
+[ext_resource type="Script" uid="uid://c8ngjbq8w5gjr" path="res://tools/inventory/scripts/data/item_info.gd" id="2_wqxhr"]
+[ext_resource type="Script" uid="uid://bu23ey5lwx7am" path="res://scripts/helpers/progression_reward.gd" id="reward"]
+
+[sub_resource type="Resource" id="partnership"]
+script = ExtResource("reward")
+journal_tasks = Array[String](["community_foothold"])
+coins = 40
+prestige = 2
+
+[sub_resource type="Resource" id="forge"]
+script = ExtResource("reward")
+journal_entries = Array[String](["regional_trade"])
+journal_tasks = Array[String](["open_blacksmith"])
+coins = 20
+
 [resource]
 script = ExtResource("1")
-required_projects = 2
-forge_grant = 20
-completion_grant = 40
-completion_prestige = 2
+forge_reward = SubResource("forge")
+completion_reward = SubResource("partnership")

@@ -345,6 +345,8 @@ func _arrive() -> void:
 				record.deliveries[request_id] = int(record.deliveries.get(request_id, 0)) + 1
 				quest.resolve_delivery()
 				active_shipment.delivery_paid = true
+				Manager.instance.campaign.record_opening_delivery(active_shipment)
+				Manager.instance.continuing.record_delivery(request_id)
 				active_shipment.cargo.clear()
 				_apply_partnership(active_shipment.destination, true)
 				sync_journal()

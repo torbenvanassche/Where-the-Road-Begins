@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="StoryConversations" format=3 uid="uid://cqkjohv35fmct"]
+
+[ext_resource type="Script" uid="uid://niu5fftouhy1" path="res://scripts/helpers/story_conversations.gd" id="conversations"]
+[ext_resource type="Script" uid="uid://cfhym8o2g6b0r" path="res://scripts/helpers/story_line.gd" id="line"]
+
+[sub_resource type="Resource" id="board"]
+script = ExtResource("line")
+text_key = "ARRIVAL_BOARD_LINE"
+
+[sub_resource type="Resource" id="expedition"]
+script = ExtResource("line")
+text_key = "STORY_REACTION_EXPEDITION"
+prefix_speaker = true
+
+[sub_resource type="Resource" id="promotion"]
+script = ExtResource("line")
+text_key = "STORY_REACTION_PROMOTION"
+prefix_speaker = true
+
+[sub_resource type="Resource" id="forge"]
+script = ExtResource("line")
+text_key = "CAMPAIGN_FORGE_COMPLETE_NOTICE"
+speaker = 2
+
+[sub_resource type="Resource" id="handover"]
+script = ExtResource("line")
+text_key = "STORY_REACTION_HANDOVER"
+prefix_speaker = true
+
+[sub_resource type="Resource" id="meet"]
+script = ExtResource("line")
+text_key = "ARRIVAL_MEET_LINE"
+
+[sub_resource type="Resource" id="return"]
+script = ExtResource("line")
+text_key = "ARRIVAL_RETURN_LINE"
+
+[sub_resource type="Resource" id="timber"]
+script = ExtResource("line")
+text_key = "OPENING_RECORD_TIMBER_OBSERVATION_CREW"
+
+[sub_resource type="Resource" id="followup"]
+script = ExtResource("line")
+text_key = "CAREER_TIMBER_REFLECTION"
+
+[sub_resource type="Resource" id="woods"]
+script = ExtResource("line")
+text_key = "ARRIVAL_WOODS_LINE"
+
+[resource]
+script = ExtResource("conversations")
+meet = Array[ExtResource("line")]([SubResource("meet")])
+woods = Array[ExtResource("line")]([SubResource("woods")])
+return_to_village = Array[ExtResource("line")]([SubResource("return")])
+at_board = Array[ExtResource("line")]([SubResource("board")])
+timber_collected = SubResource("timber")
+timber_followup = SubResource("followup")
+forge_opened = SubResource("forge")
+first_promotion = SubResource("promotion")
+expedition_returned = SubResource("expedition")
+handover_returned = SubResource("handover")

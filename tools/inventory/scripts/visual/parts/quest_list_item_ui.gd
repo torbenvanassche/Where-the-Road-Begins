@@ -127,8 +127,8 @@ func _refresh_details() -> void:
 
 func _refresh_pay_controls() -> void:
 	var limit := Manager.instance.quests.get_commission_pay_limit(quest) if _can_withdraw() else -1
-	var owner := get_viewport().gui_get_focus_owner()
-	var pay_had_focus := owner != null and pay_controls.is_ancestor_of(owner)
+	var focus_owner := get_viewport().gui_get_focus_owner()
+	var pay_had_focus := focus_owner != null and pay_controls.is_ancestor_of(focus_owner)
 	pay_controls.visible = limit >= 0
 	if not pay_controls.visible:
 		_pay_current_total = -1
@@ -202,7 +202,7 @@ static func get_crew(commission: Quest) -> String:
 	for member: NPC in commission.party:
 		if is_instance_valid(member):
 			names.append(member.get_display_name())
-	return TranslationServer.translate("QUEST_PARTY_UNASSIGNED") if names.is_empty() else ", ".join(names)
+	return str(TranslationServer.translate("QUEST_PARTY_UNASSIGNED")) if names.is_empty() else ", ".join(names)
 
 static func get_status(commission: Quest) -> String:
 	var state := commission.state_machine.get_current_state()

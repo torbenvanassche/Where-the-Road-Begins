@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="StoryChapterDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/helpers/story_chapter_definition.gd" id="chapter"]
+[ext_resource type="Script" path="res://scripts/helpers/story_objective.gd" id="objective"]
+
+[sub_resource type="Resource" id="handover_return"]
+script = ExtResource("objective")
+text = "STORY_HANDOVER_RETURN"
+condition = 3
+action = "story_draft"
+
+[resource]
+script = ExtResource("chapter")
+id = "handover"
+title = "STORY_HANDOVER_TITLE"
+purpose = "STORY_HANDOVER_PURPOSE"
+guidance = "STORY_HANDOVER_GUIDANCE"
+veteran_note = "STORY_HANDOVER_NOTE"
+objectives = Array[ExtResource("objective")]([SubResource("handover_return")])
+arrival_notice = "STORY_HANDOVER_TITLE"
+presentation = 2

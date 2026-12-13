@@ -536,6 +536,15 @@ func _get_entrance_between(grid: HexGrid, a: Vector3i, b: Vector3i) -> Node3D:
 		return null
 	return _get_boundary_node_between(entrances, grid, a, b)
 
+func get_gate_door(grid: HexGrid, a: Vector3i, b: Vector3i) -> Interaction:
+	var gate := _get_entrance_between(grid, a, b)
+	if gate == null: return null
+	for node: Node in gate.find_children("*", "Interaction", true, false):
+		var door := node as Interaction
+		if door.can_be_triggered_by_npc and door.has_method("open_for_traveller"):
+			return door
+	return null
+
 func _get_boundary_node_between(root: Node, grid: HexGrid, a: Vector3i, b: Vector3i) -> Node3D:
 	var target_key := _get_boundary_edge_key(a, b)
 	for child in root.get_children():

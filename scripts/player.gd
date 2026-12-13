@@ -93,7 +93,7 @@ func toggle_journal() -> void:
 	journal_scene.queue(_open_hub_window.bind("projects"))
 
 func toggle_hub_tab(tab_id: String) -> void:
-	if DataManager.instance == null:
+	if DataManager.instance == null or not Manager.instance.campaign.is_journal_tab_introduced(tab_id):
 		return
 	var hub_window := DataManager.instance.get_scene_by_name("hub_window")
 	if hub_window == null:

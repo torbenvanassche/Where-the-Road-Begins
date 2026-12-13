@@ -10,23 +10,38 @@ var _refresh_gate: RefreshGate
 @onready var primary_button: Button = $Body/Scroll/Content/Primary
 @onready var market_button: Button = $Body/Scroll/Content/Alternatives/Market
 @onready var board_button: Button = $Body/Scroll/Content/Alternatives/Board
+@onready var trade_button: Button = $Body/Scroll/Content/Alternatives/Trade
 @onready var treasury_label: Label = $Body/Scroll/Content/Treasury
 @onready var tracking: HBoxContainer = $Body/Scroll/Content/Tracking
 @onready var tracked_destination: Label = $Body/Scroll/Content/Tracking/Destination
 @onready var clear_marker: Button = $Body/Scroll/Content/Tracking/Clear
+@onready var story_choices: VBoxContainer = $Body/Scroll/Content/StoryChoices
 
 func _ready() -> void:
 	_refresh_gate = RefreshGate.new(self, _refresh)
 	primary_button.tooltip_text = tr("CAMPAIGN_CONTROLS")
-	$Body/Scroll/Content/Alternatives.tooltip_text = tr("CAMPAIGN_FORGE_CHOICES")
 	var campaign: SettlementCampaign = Manager.instance.campaign
 	campaign.changed.connect(_queue_refresh)
 	campaign.destination_changed.connect(_refresh_tracking)
 	Manager.instance.continuing.changed.connect(_queue_refresh)
+	Manager.instance.continuing.chronicle.changed.connect(_queue_refresh)
 	primary_button.pressed.connect(func() -> void: campaign.perform_action(_primary_action))
 	market_button.pressed.connect(campaign.perform_action.bind("market"))
 	board_button.pressed.connect(campaign.perform_action.bind("board"))
+	trade_button.pressed.connect(campaign.perform_action.bind("shipments"))
 	clear_marker.pressed.connect(_clear_marker)
+	story_choices.get_node("Ruins").pressed.connect(campaign.perform_action.bind("story_ruins"))
+	story_choices.get_node("Mine").pressed.connect(campaign.perform_action.bind("story_mine"))
+	story_choices.get_node("Woods").pressed.connect(campaign.perform_action.bind("story_woods"))
+	var veteran_journal := $Body/Scroll/Content/VeteranJournal
+	var report_toggle: Button = veteran_journal.get_node("OldReportToggle")
+	var old_report: Label = veteran_journal.get_node("OldReport")
+	old_report.text = campaign.conversations.old_report_key
+	report_toggle.visible = not old_report.text.is_empty()
+	report_toggle.toggled.connect(func(expanded: bool) -> void:
+		old_report.visible = expanded
+		report_toggle.text = tr("ARRIVAL_REPORT_CLOSE" if expanded else "ARRIVAL_REPORT_READ")
+	)
 	_refresh()
 
 func _queue_refresh() -> void:
@@ -45,7 +60,27 @@ func _refresh() -> void:
 	for child in materials_list.get_children():
 		materials_list.remove_child(child)
 		child.queue_free()
-	if campaign.is_forge_chapter():
+	var opening_complete := campaign.stage == SettlementCampaign.Stage.COMPLETE
+	var continuing := Manager.instance.continuing
+	var veteran_journal := $Body/Scroll/Content/VeteranJournal
+	var note := campaign.get_veteran_note()
+	var record := campaign.get_opening_record()
+	_primary_action = campaign.get_primary_action()
+	story_choices.visible = false
+	var current := continuing.chapter() if opening_complete else null
+	if opening_complete:
+		$Body/Scroll/Content/Title.text = tr(current.title) if current != null else campaign.get_title()
+		$Body/Scroll/Content/Purpose.text = tr(current.purpose) if current != null else ""
+		$Body/Scroll/Content/MaterialsHeader.text = tr("STORY_MILESTONES")
+		step_label.text = ""
+		guidance_label.text = tr(current.guidance) if current != null else ""
+		if current != null: note = continuing.get_note()
+		var continuing_record := continuing.get_record()
+		if not continuing_record.is_empty():
+			record = continuing_record if record.is_empty() else continuing_record + "\n\n" + record
+		story_choices.visible = current != null and current.presentation == StoryChapterDefinition.Presentation.EXPEDITION
+		for objective: Dictionary in continuing.objectives(): _add_milestone(objective.text, objective.done)
+	elif campaign.is_forge_chapter():
 		$Body/Scroll/Content/Title.text = tr("CAMPAIGN_TIMBER_TITLE" if campaign.is_first_commission() else "CAMPAIGN_FORGE_TITLE")
 		$Body/Scroll/Content/Purpose.text = tr("CAMPAIGN_TIMBER_PURPOSE" if campaign.is_first_commission() else "CAMPAIGN_FORGE_PURPOSE")
 		step_label.text = campaign.get_step_text()
@@ -59,7 +94,6 @@ func _refresh() -> void:
 			for item: ItemInfo in requirements:
 				_add_material(item, campaign.get_requirement_count(item), requirements[item])
 		$Body/Scroll/Content/MaterialsHeader.text = tr("CAMPAIGN_MATERIALS_BUILD")
-		_primary_action = campaign.get_primary_action()
 	else:
 		$Body/Scroll/Content/Title.text = campaign.get_title()
 		$Body/Scroll/Content/Purpose.text = campaign.get_purpose()
@@ -70,22 +104,29 @@ func _refresh() -> void:
 		var completed := Manager.instance.regional.completed_project_count()
 		_add_milestone(tr("CAMPAIGN_OPENING_PROJECTS") % [completed, campaign.chapter.required_projects], completed >= campaign.chapter.required_projects)
 		_add_milestone(tr("CAMPAIGN_OPENING_TRADE"), Manager.instance.transport.is_partner(campaign.get_trade_coord()))
-		_primary_action = campaign.get_primary_action()
-	if campaign.stage == SettlementCampaign.Stage.COMPLETE:
-		for child in materials_list.get_children():
-			materials_list.remove_child(child)
-			child.queue_free()
-		$Body/Scroll/Content/Title.text = tr("NETWORK_TITLE")
-		$Body/Scroll/Content/Purpose.text = tr("NETWORK_PURPOSE")
-		for objective: Dictionary in Manager.instance.continuing.objectives(): _add_milestone(objective.text, objective.done)
+		for objective: Dictionary in campaign.get_requirement_rows():
+			_add_milestone(objective.text, objective.done)
+	step_label.visible = not step_label.text.is_empty()
 	materials_list.visible = materials_list.get_child_count() > 0
+	veteran_journal.get_node("Note").text = note
+	veteran_journal.get_node("Record").text = record
+	veteran_journal.get_node("Record").visible = not record.is_empty()
+	veteran_journal.get_node("RecordHeading").visible = not record.is_empty()
+	var career_notes := continuing.chronicle.get_journal_notes()
+	veteran_journal.get_node("CareerNotes").text = career_notes
+	veteran_journal.get_node("CareerNotes").visible = not career_notes.is_empty()
+	veteran_journal.get_node("CareerHeading").visible = not career_notes.is_empty()
 	$Body/Scroll/Content/MaterialsHeader.visible = materials_list.visible
 	primary_button.text = tr("CAMPAIGN_ACTION_%s" % _primary_action.to_upper()) if not _primary_action.is_empty() else ""
 	primary_button.disabled = not campaign.can_perform_action(_primary_action)
 	_refresh_tracking()
 	market_button.visible = campaign.stage == SettlementCampaign.Stage.MATERIALS
 	board_button.visible = campaign.stage == SettlementCampaign.Stage.MATERIALS and _primary_action != "board"
-	$Body/Scroll/Content/Alternatives.visible = market_button.visible or board_button.visible
+	var show_parallel_trade := current != null and current.offer_parallel_trade and _primary_action != "shipments"
+	trade_button.visible = show_parallel_trade or campaign.can_work_on_trade_alongside_requests()
+	trade_button.text = tr("CAMPAIGN_ACTION_SHIPMENTS" if show_parallel_trade else "OPENING_ACTION_HELP_NEIGHBOURS")
+	$Body/Scroll/Content/Alternatives.visible = market_button.visible or board_button.visible or trade_button.visible
+	$Body/Scroll/Content/Alternatives.tooltip_text = tr("CAMPAIGN_FORGE_CHOICES") if market_button.visible else ""
 	market_button.disabled = campaign.get_destination("market") == null
 	board_button.disabled = campaign.get_destination("board") == null
 

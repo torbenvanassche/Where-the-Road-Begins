@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://dyyxri1j0kaoe" path="res://scripts/gameplay/arrival_walk.gd" id="1_walk"]
+[ext_resource type="Script" uid="uid://dbpqci0vdppkn" path="res://scripts/gameplay/arrival_conversation.gd" id="2_talk"]
+
+[sub_resource type="SphereShape3D" id="Sphere_Conversation"]
+radius = 0.65
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_Subtitle"]
+content_margin_left = 18.0
+content_margin_top = 9.0
+content_margin_right = 18.0
+content_margin_bottom = 9.0
+bg_color = Color(0.055, 0.042, 0.03, 0.94)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[node name="ArrivalWalk" type="Node3D"]
+process_mode = 1
+script = ExtResource("1_walk")
+
+[node name="Conversation" type="Node3D" parent="." node_paths=PackedStringArray("prompt_anchor")]
+script = ExtResource("2_talk")
+prompt_label_key = "ARRIVAL_TALK_PROMPT"
+prompt_anchor = NodePath("PromptAnchor")
+
+[node name="PromptAnchor" type="Marker3D" parent="Conversation"]
+position = Vector3(0, 0.9, 0)
+
+[node name="Area3D" type="Area3D" parent="Conversation"]
+position = Vector3(0, 0.25, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Conversation/Area3D"]
+shape = SubResource("Sphere_Conversation")
+
+[node name="Captions" type="CanvasLayer" parent="."]
+layer = 1
+
+[node name="Backdrop" type="PanelContainer" parent="Captions"]
+visible = false
+anchor_left = 0.2
+anchor_top = 1.0
+anchor_right = 0.8
+anchor_bottom = 1.0
+offset_top = -68.0
+offset_bottom = -68.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBox_Subtitle")
+
+[node name="Line" type="Label" parent="Captions/Backdrop"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.96, 0.88, 1)
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="TrailMark" type="Label3D" parent="."]
+visible = false
+billboard = 1
+pixel_size = 0.003
+font_size = 35
+outline_size = 10
+modulate = Color(0.84, 0.72, 0.53, 1)
+text = "⌃"

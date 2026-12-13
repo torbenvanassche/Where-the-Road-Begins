@@ -64,6 +64,9 @@ func refresh() -> void:
 	title_label.text = definition.get_title()
 	resident_label.text = "%s · %s" % [definition.resident_name, tr(definition.resident_role_key)]
 	request_label.text = tr(definition.complete_key if state.completed else definition.request_key)
+	if not state.fieldwork_crew.is_empty():
+		var credit_key := "COMMUNITY_CREW_THANKS" if state.completed else "COMMUNITY_CREW_REPORT"
+		request_label.text += "\n\n" + tr(credit_key) % state.fieldwork_crew
 	%Benefit.text = tr(definition.benefit_key)
 	_refresh_steps(ProjectProgress.stages(definition, state, regional))
 	_refresh_costs(definition, state, regional)

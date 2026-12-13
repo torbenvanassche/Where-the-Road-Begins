@@ -89,6 +89,8 @@ func _process(_delta: float) -> void:
 	_ready_frames = _ready_frames + 1 if world_ready else 0
 	if _ready_frames >= 2:
 		_finishing = true
+		if SaveGames.take_arrival_intro():
+			Manager.instance.campaign.set_arrival_phase(SettlementCampaign.Arrival.WAITING_TO_TALK)
 		_update_display(1.0, "LOADING_READY")
 		# Keep covering the first complete world frames, then reveal it gently.
 		_fade = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -97,6 +99,7 @@ func _process(_delta: float) -> void:
 		_fade.tween_callback(func() -> void:
 			hide()
 			blocks_input = false
+			Manager.instance.campaign.start_arrival_walk()
 		)
 
 func _update_display(value: float, stage: String) -> void:

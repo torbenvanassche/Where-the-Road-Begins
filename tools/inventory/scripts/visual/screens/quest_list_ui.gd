@@ -215,8 +215,8 @@ func _refresh_commissions() -> void:
 		if commissions.has(quest): continue
 		var obsolete := _commission_rows[quest]
 		if _expanded_commission == quest:
-			var owner := get_viewport().gui_get_focus_owner()
-			var restore_focus := owner == null or details_pane.is_ancestor_of(owner) or obsolete.is_ancestor_of(owner)
+			var focus_owner := get_viewport().gui_get_focus_owner()
+			var restore_focus := focus_owner == null or details_pane.is_ancestor_of(focus_owner) or obsolete.is_ancestor_of(focus_owner)
 			_clear_commission_details()
 			if restore_focus and active_tab == "guild" and SceneManager.get_front_ui() == _board_window:
 				$Layout/Tabs/Guild.grab_focus()

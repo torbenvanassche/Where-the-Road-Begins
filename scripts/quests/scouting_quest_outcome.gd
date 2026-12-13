@@ -26,6 +26,7 @@ func apply(quest: Quest) -> void:
 		revealed_hex_ids.append(cube_id)
 		_record_structure(hex)
 
+	Manager.instance.campaign.record_opening_survey(revealed_hex_ids, ", ".join(quest.get_crew_names()))
 	super.apply(quest)
 
 func get_revealed_tile_count() -> int:

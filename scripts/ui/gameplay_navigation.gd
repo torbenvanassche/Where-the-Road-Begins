@@ -4,6 +4,7 @@ extends Node
 func _ready() -> void:
 	Manager.instance.regional.commission_requested.connect(open_commission)
 	Manager.instance.regional.request_requested.connect(open_request)
+	Manager.instance.continuing.draft_requested.connect(open_story_draft)
 
 func open_commission(site: QuestObjective, preferred: Array[String], scouting := false) -> void:
 	if not scouting and not is_instance_valid(site): return
@@ -12,6 +13,7 @@ func open_commission(site: QuestObjective, preferred: Array[String], scouting :=
 		if not scouting and not is_instance_valid(site): return
 		var window := SceneManager.add(loaded, false)
 		var ui := (window.node as DraggableControl).content as QuestCreationUI
+		ui.clear_forced_data()
 		if scouting: ui.setup_scouting_request()
 		else: ui.force_data(site)
 		window.on_enter.emit()
@@ -24,6 +26,21 @@ func open_commission(site: QuestObjective, preferred: Array[String], scouting :=
 					selection = key
 					break
 			if not selection.is_empty(): ui.select_commission_type(selection)
+	)
+
+func open_story_draft(author: NPC) -> void:
+	if not is_instance_valid(author): return
+	var author_name := author.get_display_name()
+	var author_id := Manager.instance.continuing.chronicle.identity(author)
+	var info := DataManager.instance.get_scene_by_name("quest_creation_ui")
+	info.queue(func(loaded: SceneInfo) -> void:
+		if not Manager.instance.continuing.has_action("story_draft"): return
+		var window := SceneManager.add(loaded, false)
+		var ui := (window.node as DraggableControl).content as QuestCreationUI
+		ui.clear_forced_data()
+		ui.story_draft_author = author_name
+		ui.story_draft_author_id = author_id
+		window.on_enter.emit()
 	)
 
 func open_request(id: String) -> void:

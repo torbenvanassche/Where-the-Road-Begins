@@ -5,11 +5,6 @@ var gate_inside := Vector3i.MAX
 var gate_outside := Vector3i.MAX
 var gate_open := false
 
-func prepare_gate_passage(a: Vector3i, b: Vector3i) -> bool:
-	if not ((a == gate_inside and b == gate_outside) or (b == gate_inside and a == gate_outside)): return true
-	var door := get_node("entrances").find_child("fence_wood_straight_door", true, false)
-	return door != null and door.open_for_traveller()
-
 func _ready_deferred() -> void:
 	var origin := get_parent() as HexBase
 	if origin != null: origin.refresh_structure_footprint(true)

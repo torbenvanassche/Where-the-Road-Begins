@@ -104,10 +104,88 @@ custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 text = "CAMPAIGN_ACTION_BOARD"
 
+[node name="Trade" type="Button" parent="Body/Scroll/Content/Alternatives"]
+visible = false
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+text = "OPENING_ACTION_HELP_NEIGHBOURS"
+
 [node name="Controls" type="Label" parent="Body/Scroll/Content"]
 visible = false
 layout_mode = 2
 text = "CAMPAIGN_CONTROLS"
+autowrap_mode = 3
+
+[node name="StoryChoices" type="VBoxContainer" parent="Body/Scroll/Content"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Ruins" type="Button" parent="Body/Scroll/Content/StoryChoices"]
+layout_mode = 2
+text = "CAMPAIGN_ACTION_STORY_RUINS"
+
+[node name="Mine" type="Button" parent="Body/Scroll/Content/StoryChoices"]
+layout_mode = 2
+text = "CAMPAIGN_ACTION_STORY_MINE"
+
+[node name="Woods" type="Button" parent="Body/Scroll/Content/StoryChoices"]
+layout_mode = 2
+text = "CAMPAIGN_ACTION_STORY_WOODS"
+
+[node name="VeteranJournal" type="VBoxContainer" parent="Body/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Rule" type="HSeparator" parent="Body/Scroll/Content/VeteranJournal"]
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="Body/Scroll/Content/VeteranJournal"]
+layout_mode = 2
+theme_type_variation = &"SectionHeading"
+text = "OPENING_JOURNAL_HEADING"
+
+[node name="Note" type="Label" parent="Body/Scroll/Content/VeteranJournal"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="FieldGuide" type="Label" parent="Body/Scroll/Content/VeteranJournal"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "OPENING_FIELD_GUIDE"
+autowrap_mode = 3
+
+[node name="RecordHeading" type="Label" parent="Body/Scroll/Content/VeteranJournal"]
+layout_mode = 2
+visible = false
+theme_type_variation = &"SectionHeading"
+text = "OPENING_RECORD_HEADING"
+
+[node name="Record" type="Label" parent="Body/Scroll/Content/VeteranJournal"]
+layout_mode = 2
+visible = false
+autowrap_mode = 3
+
+[node name="OldReportToggle" type="Button" parent="Body/Scroll/Content/VeteranJournal"]
+layout_mode = 2
+toggle_mode = true
+text = "ARRIVAL_REPORT_READ"
+
+[node name="OldReport" type="Label" parent="Body/Scroll/Content/VeteranJournal"]
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="CareerHeading" type="Label" parent="Body/Scroll/Content/VeteranJournal"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"SectionHeading"
+text = "CAREER_CHRONICLE_TITLE"
+
+[node name="CareerNotes" type="Label" parent="Body/Scroll/Content/VeteranJournal"]
+visible = false
+layout_mode = 2
 autowrap_mode = 3
 
 [node name="SettlementStatus" type="Label" parent="Body/Scroll/Content" index="2"]

@@ -14,6 +14,7 @@ const NAMEPLATE_MAX_HOVER_DISTANCE := 12.0
 
 @export var material: Material
 @export var move_speed := 5.0
+@export_range(0.1, 5.0, 0.05) var arrival_walk_speed := 1.25
 @export var arrive_distance := 0.1
 @export var stuck_repath_seconds := 1.5
 @export var stuck_distance_epsilon := 0.05
@@ -50,6 +51,7 @@ var state_machine: StateMachine
 var current_quest: Quest
 var npc_info: NpcInfo
 var recruited_display_name := ""
+var career_id := ""
 var recruited_traits: Array[AdventurerTraitDefinition] = []
 var has_recruited_traits := false
 var home_position := Vector3.ZERO
@@ -67,6 +69,16 @@ var _last_rest_display_second := -1
 var _last_rest_rate := 1.0
 var _last_progress_position := Vector3.ZERO
 var _stuck_time := 0.0
+var arrival_walking := false
+var arrival_route_blocked := false
+var _arrival_destination := Vector3.INF
+const GATE_CLEARANCE := 0.42
+const GATE_ALIGNMENT_TOLERANCE := 0.04
+const GATE_OPEN_APPROACH_DISTANCE := 0.7
+const ARRIVAL_FOLLOW_RANGE_SQUARED := 25.0
+enum GateCrossing { APPROACH, CROSS, DONE }
+var _arrival_gate_index := -1
+var _arrival_gate_crossing := GateCrossing.APPROACH
 
 signal arrived()
 signal movement_failed(npc: NPC)
@@ -229,6 +241,9 @@ func _is_hovered_by_mouse() -> bool:
 	return (origin + direction * along).distance_squared_to(global_position + Vector3.UP * 0.25) <= NAMEPLATE_RADIUS * NAMEPLATE_RADIUS
 
 func _on_state_entered(state: String) -> void:
+	if arrival_walking and state != get_state_as_string(NPCState.IDLE):
+		arrival_walking = false
+		current_path.clear()
 	_set_world_presence(state in [
 		get_state_as_string(NPCState.MOVING_TO_QUEST),
 		get_state_as_string(NPCState.AT_QUEST),
@@ -502,6 +517,9 @@ func assess_quest_offer(quest: Quest, required_role := "", offered_pay := -1) ->
 	if required_role.is_empty() and Manager.instance != null and Manager.instance.hub != null:
 		required_role = Manager.instance.hub.get_required_role_for_quest(quest)
 	var decision := QuestDecision.new()
+	if quest != null and _authored_draft(quest):
+		decision.reason_key = "STORY_DRAFT_MENTOR"
+		return decision
 	decision.reason_key = _get_quest_eligibility_issue(quest, required_role)
 	if not decision.reason_key.is_empty():
 		return decision
@@ -516,6 +534,11 @@ func assess_quest_offer(quest: Quest, required_role := "", offered_pay := -1) ->
 	elif member_pay < decision.minimum_pay:
 		decision.reason_key = "OFFER_WAGE"
 	return decision
+
+func _authored_draft(quest: Quest) -> bool:
+	var author_id := str(quest.context.get(Quest.DRAFT_AUTHOR_ID, ""))
+	if not author_id.is_empty(): return career_id == author_id
+	return quest.context.has(Quest.DRAFT_AUTHOR) and str(quest.context[Quest.DRAFT_AUTHOR]) == get_display_name()
 
 func _get_quest_eligibility_issue(quest: Quest, required_role: String) -> String:
 	if quest == null or not quest.is_state(Quest.QuestState.WAITING) or not quest.party.is_empty():
@@ -552,7 +575,12 @@ func add_rank_experience(amount: int) -> void:
 func complete_assigned_quest(quest: Quest, rank_experience_reward: int, payment: int = 0, injured: bool = false) -> void:
 	if current_quest != quest:
 		return
+	var previous_rank := rank
 	add_rank_experience(rank_experience_reward)
+	if quest.uses_guild_roster() and not SaveGames.is_loading:
+		if rank > previous_rank:
+			Manager.instance.campaign.record_opening_promotion(get_display_name())
+		Manager.instance.continuing.chronicle.record_commission(self, quest, rank > previous_rank, injured)
 	earned_currency += maxi(0, payment)
 	last_completed_quest_key = quest.quest_key if quest != null else ""
 	_start_recovery_after_quest(quest, injured)
@@ -565,6 +593,29 @@ func complete_assigned_quest(quest: Quest, rank_experience_reward: int, payment:
 
 func is_available_for_quest() -> bool:
 	return current_quest == null and state_machine != null and is_state(NPCState.IDLE) and rest_remaining_seconds <= 0.0 and not is_severely_injured()
+
+func start_arrival_walk(start: Vector3) -> void:
+	global_position = start
+	arrival_walking = true
+	arrival_route_blocked = false
+	_arrival_destination = Vector3.INF
+	_set_world_presence(true)
+
+func walk_arrival_path(path: Array[HexBase], final_position := Vector3.INF) -> void:
+	if not arrival_walking: return
+	current_path = path
+	_arrival_gate_index = -1
+	_arrival_destination = final_position
+	current_target_index = 0 if path.size() == 1 and final_position.is_finite() else 1
+	_reset_stuck_tracking()
+
+func end_arrival_walk() -> void:
+	if not arrival_walking: return
+	arrival_walking = false
+	current_path.clear()
+	velocity = Vector3.ZERO
+	global_position = get_operation_home_position()
+	_set_world_presence(false)
 
 func get_activity_state_key() -> String:
 	if state_machine == null:
@@ -704,6 +755,8 @@ func die_after_quest(quest: Quest) -> void:
 	current_path.clear()
 	velocity = Vector3.ZERO
 	_leave_equipment_at_objective(quest)
+	if quest.uses_guild_roster() and not SaveGames.is_loading:
+		Manager.instance.continuing.chronicle.record(self, "fallen", quest.get_display_name())
 	died.emit(self)
 	queue_free()
 
@@ -715,6 +768,8 @@ func retire(automatic: bool = false) -> bool:
 		retirement_pending = automatic
 		return false
 	_return_equipment_to_stockpile()
+	if is_instance_valid(Manager.instance) and Manager.instance.continuing != null and not SaveGames.is_loading:
+		Manager.instance.continuing.chronicle.record(self, "retired")
 	retired.emit(self)
 	if Manager.instance != null and Manager.instance.toast != null:
 		var key := "NPC_RETIRED_AGE_NOTICE" if automatic else "NPC_RETIRED_NOTICE"
@@ -750,15 +805,15 @@ func _notify_injury_recovery(ration_used: bool) -> void:
 	Manager.instance.toast.notify(tr(message_key) % [npc_name, recovery_seconds], Color(0.72, 0.28, 0.12, 1.0))
 
 func _update_moving_to_quest() -> void:
-	_follow_path(func(): set_state(NPCState.AT_QUEST))
+	_follow_path(func(): set_state(NPCState.AT_QUEST), get_effective_move_speed())
 
 func _update_returning() -> void:
-	_follow_path(func(): set_state(NPCState.DONE))
+	_follow_path(func(): set_state(NPCState.DONE), get_effective_move_speed())
 
 func _update_returning_home() -> void:
-	_follow_path(_finish_return_at_operation_home)
+	_follow_path(_finish_return_at_operation_home, get_effective_move_speed())
 
-func _follow_path(on_arrived: Callable) -> void:
+func _follow_path(on_arrived: Callable, speed: float) -> void:
 	if current_path.is_empty():
 		_handle_empty_path()
 		return
@@ -772,13 +827,64 @@ func _follow_path(on_arrived: Callable) -> void:
 		_follow_terrain(grid)
 		on_arrived.call()
 		return
-	var direction := current_path[current_target_index].global_position - global_position
+	if arrival_walking and current_target_index > 0 and _follow_arrival_gate(grid, speed):
+		return
+	var target_position := current_path[current_target_index].global_position
+	if arrival_walking and current_target_index == current_path.size() - 1 and _arrival_destination.is_finite():
+		target_position = _arrival_destination
+	var direction := target_position - global_position
 	direction.y = 0
 	if direction.length() < arrive_distance:
 		current_target_index += 1
 		_reset_stuck_tracking()
 		return
-	velocity = Vector3(direction.normalized().x, 0, direction.normalized().z) * get_effective_move_speed()
+	_move_along_path(direction, speed, grid)
+
+func _follow_arrival_gate(grid: HexGrid, speed: float) -> bool:
+	var settlement := Manager.instance.active_settlement
+	if grid == null or not is_instance_valid(settlement): return false
+	var from := current_path[current_target_index - 1]
+	var target := current_path[current_target_index]
+	var door := settlement.get_gate_door(grid, from.cube_id, target.cube_id)
+	if door == null: return false
+	if _arrival_gate_index != current_target_index:
+		_arrival_gate_index = current_target_index
+		_arrival_gate_crossing = GateCrossing.APPROACH
+	if _arrival_gate_crossing == GateCrossing.DONE: return false
+
+	var centre: Vector3 = door.call("get_passage_center")
+	var through := target.global_position - from.global_position
+	through.y = 0.0
+	through = through.normalized() * GATE_CLEARANCE
+	var waypoint := centre - through if _arrival_gate_crossing == GateCrossing.APPROACH else centre + through
+	var direction := waypoint - global_position
+	direction.y = 0.0
+	var distance := direction.length()
+	if _arrival_gate_crossing == GateCrossing.APPROACH:
+		var ready := distance <= GATE_OPEN_APPROACH_DISTANCE and bool(door.call("open_for_traveller"))
+		if distance <= GATE_ALIGNMENT_TOLERANCE:
+			if not ready:
+				velocity = Vector3.ZERO
+				_reset_stuck_tracking()
+				return true
+			_arrival_gate_crossing = GateCrossing.CROSS
+			direction = centre + through - global_position
+			direction.y = 0.0
+			distance = direction.length()
+	elif not bool(door.call("open_for_traveller")):
+		velocity = Vector3.ZERO
+		_reset_stuck_tracking()
+		return true
+
+	if distance <= GATE_ALIGNMENT_TOLERANCE:
+		_arrival_gate_crossing = GateCrossing.DONE
+		_reset_stuck_tracking()
+		return false
+	_move_along_path(direction, minf(speed, distance / get_physics_process_delta_time()), grid)
+	return true
+
+func _move_along_path(direction: Vector3, speed: float, grid: HexGrid) -> void:
+	velocity = direction.normalized() * speed
 	move_and_slide()
 	_follow_terrain(grid)
 	_update_stuck_tracking()
@@ -834,7 +940,24 @@ func _physics_process(_delta: float) -> void:
 	if retirement_pending and can_retire():
 		retire(true)
 		return
+	if arrival_walking and not current_path.is_empty():
+		var player := Manager.instance.player_instance
+		if is_instance_valid(player) and _should_continue_arrival_walk(player):
+			var guide_speed := minf(arrival_walk_speed, player.movement.move_speed * 0.9)
+			_follow_path(func() -> void: current_path.clear(), guide_speed)
+		else:
+			velocity = Vector3.ZERO
+		return
 	state_machine.update()
+
+func _should_continue_arrival_walk(player: PlayerController) -> bool:
+	var offset := player.global_position - global_position
+	offset.y = 0.0
+	if offset.length_squared() <= ARRIVAL_FOLLOW_RANGE_SQUARED:
+		return true
+	# Wait for players behind us, but catch up with those who explored ahead.
+	var player_hex := player.get_hex()
+	return player_hex != null and current_path.find(player_hex, current_target_index) >= 0
 
 func _rank_up_from_experience() -> bool:
 	var promoted := false
@@ -903,6 +1026,11 @@ func _get_path_to_home(grid: HexGrid, start_hex: HexBase, home_hex: HexBase) -> 
 	return grid.pathfinder.get_hex_path(start_hex.cube_id, home_hex.cube_id)
 
 func _handle_empty_path() -> void:
+	if arrival_walking:
+		current_path.clear()
+		velocity = Vector3.ZERO
+		arrival_route_blocked = true
+		return
 	if is_state(NPCState.RETURNING):
 		_finish_return_at_recovery()
 		return
@@ -952,6 +1080,7 @@ func _update_stuck_tracking() -> void:
 	_reset_stuck_tracking()
 
 func _try_repath_current_movement() -> bool:
+	if arrival_walking: return false
 	var active_scene := SceneManager.get_active_scene()
 	if active_scene == null:
 		return false

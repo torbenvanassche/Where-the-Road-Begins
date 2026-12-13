@@ -44,6 +44,7 @@ var _old_manager_id := 0
 var _restoring := false
 var _load_started := 0
 var _load_serial := 0
+var _arrival_intro_pending := false
 
 func is_restoring() -> bool:
 	return _restoring
@@ -193,13 +194,21 @@ func latest_player_save(slots: Array[Dictionary], exclude_path := "") -> Diction
 
 func start_new_game() -> bool:
 	if _change_scene(GAMEPLAY_SCENE) != OK: return false
+	_arrival_intro_pending = true
 	last_saved_at = ""
 	failed_load_path = ""
 	_autosave_remaining = autosave_minutes * 60.0
 	return true
 
+func take_arrival_intro() -> bool:
+	var pending := _arrival_intro_pending
+	_arrival_intro_pending = false
+	return pending
+
 func return_to_title() -> bool:
-	return _change_scene(TITLE_SCENE) == OK
+	if _change_scene(TITLE_SCENE) != OK: return false
+	_arrival_intro_pending = false
+	return true
 
 func retry_failed_load() -> bool:
 	return _load_path(failed_load_path, failed_load_path.begins_with(DIRECTORY + "/"))
@@ -282,6 +291,7 @@ func _load_path(path: String, player_save := true) -> bool:
 	if _change_scene(GAMEPLAY_SCENE) != OK:
 		_fail_load("Could not open the game world.")
 		return false
+	_arrival_intro_pending = false
 	return true
 
 func _prepare_grid(node: Node) -> void:

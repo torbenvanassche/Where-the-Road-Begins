@@ -15,7 +15,11 @@ var expeditions_completed := 0
 var chapter_complete := false
 var incident_remaining := 180.0
 var incident_serial := 0
-var selected_project := "water"
+var selected_project := "water":
+	set(value):
+		if selected_project == value: return
+		selected_project = value
+		queue_refresh()
 var last_error := ""
 var discoveries := DiscoveryRandomizer.new()
 var _refresh_pending := false
@@ -179,7 +183,7 @@ func finish_construction(id: String) -> bool:
 
 func place_project(id: String) -> void:
 	var definition := get_definition(id)
-	if definition == null or definition.construction == null: return
+	if definition == null or definition.construction == null or not projects[id].blueprint_issued: return
 	var building := get_project_buildable(id)
 	if building == null:
 		WorldPlacement.begin(definition.construction, Manager.instance.hub.stockpile)
@@ -188,6 +192,7 @@ func place_project(id: String) -> void:
 
 func _grant_project_rewards(definition: CommunityProjectDefinition) -> void:
 	var id := definition.id
+	Manager.instance.campaign.record_opening_project(id, projects[id].fieldwork_crew)
 	var hub := Manager.instance.hub
 	Manager.instance.reputation.reputation += definition.reputation_reward
 	Manager.instance.reputation.changed.emit()
@@ -208,19 +213,20 @@ func _on_operation_completed(quest: Quest) -> void:
 	var success := quest.outcome == null or not quest.outcome.is_dangerous
 	if success:
 		for definition: CommunityProjectDefinition in catalog.projects:
-			if definition.site_kind == kind and definition.commission_types.has(quest.quest_key):
+			if definition.site_kind == kind and definition.commission_types.has(quest.quest_key) and not projects[definition.id].fieldwork_done:
 				projects[definition.id].fieldwork_done = true
 				projects[definition.id].fieldwork_site = quest.location.cube_id
+				projects[definition.id].fieldwork_crew = ", ".join(quest.get_crew_names())
 		if kind == "ancient_ruins":
 			expeditions_completed += 1
 			Manager.instance.journal.complete_task("community_expedition")
-		if quest.quest_key == "catalogue": unlocked_recipes["surveyors_kit"] = true
-		if quest.context.get("deep_mine_contract_succeeded", false) and not unlocked_recipes.has("delvers_harness"):
-			unlocked_recipes["delvers_harness"] = true
-			Manager.instance.journal.complete_task("expedition_deep_mine")
-			Manager.instance.toast.notify_report(tr("EXPEDITION_HARNESS_UNLOCKED"))
+		var profile := quest.get_profile()
+		if profile != null and profile.completion_reward != null:
+			var reward := profile.completion_reward
+			if reward.required_quest_flag.is_empty() or quest.context.get(reward.required_quest_flag, false):
+				grant_progression_reward(reward)
 		if active_incident != null and quest.location != null and active_incident.site == quest.location.cube_id and active_incident.definition.repair_types.has(quest.quest_key):
-			_finish_incident(true)
+			_finish_incident(true, quest.get_crew_names())
 	queue_refresh()
 
 func _update_chapter() -> void:
@@ -232,6 +238,24 @@ func _update_chapter() -> void:
 
 func recipe_available(item: ItemInfo) -> bool:
 	return item.recipe_unlock_key.is_empty() or unlocked_recipes.has(item.recipe_unlock_key)
+
+func grant_progression_reward(reward: ProgressionReward, accent_color := Color.TRANSPARENT) -> void:
+	if reward == null: return
+	var manager := Manager.instance
+	var recipe_added := false
+	for item: ItemInfo in reward.recipes:
+		if item == null or item.recipe_unlock_key.is_empty() or unlocked_recipes.has(item.recipe_unlock_key): continue
+		unlocked_recipes[item.recipe_unlock_key] = true
+		recipe_added = true
+	for id: String in reward.journal_entries:
+		manager.journal.unlock_entry(id)
+	for id: String in reward.journal_tasks:
+		manager.journal.complete_task(id)
+	if reward.coins > 0: manager.hub.add_currency(reward.coins)
+	if reward.prestige > 0: manager.hub.add_prestige(reward.prestige)
+	if not reward.notice.is_empty() and (reward.recipes.is_empty() or recipe_added) and manager.toast != null:
+		manager.toast.notify_report(tr(reward.notice), accent_color)
+	queue_refresh()
 
 func duration_multiplier(kind: String, behaviour: String) -> float:
 	var multiplier := 1.0
@@ -292,14 +316,16 @@ func get_project_work_site(id: String) -> QuestObjective:
 func _open_commission(site: QuestObjective, preferred: Array[String], scouting := false) -> void:
 	commission_requested.emit(site, preferred, scouting)
 
-func try_start_incident() -> bool:
-	if active_incident != null or not is_unlocked() or completed_project_count() == 0 or completed_commissions < 3: return false
+func try_start_incident(from_story := false) -> bool:
+	if active_incident != null or not is_unlocked() or completed_project_count() == 0: return false
+	if not from_story and completed_commissions < 3: return false
 	var grid := Manager.instance.transport.get_grid()
+	if grid == null: return false
 	var rng := grid.create_rng("local_incident:%d" % incident_serial)
 	var options: Array[IncidentDefinition] = catalog.incidents.duplicate()
 	if options.size() > 1 and rng.randf() < 0.5: options.reverse()
 	for definition: IncidentDefinition in options:
-		if resolved_incidents.has(definition.id): continue
+		if definition == null or resolved_incidents.has(definition.id): continue
 		for site: QuestObjective in discoveries.sites:
 			if not is_instance_valid(site) or site.hex == null or not site.hex.is_explored: continue
 			if DiscoveryRandomizer.get_kind(site) != definition.site_kind or not definition.eligible_states.has(site.state_machine.get_current_state()): continue
@@ -334,18 +360,22 @@ func fund_incident() -> bool:
 	if hex != null and Manager.instance.quests.has_quests_for_location(hex):
 		last_error = tr("COMMUNITY_WORK_RUNNING")
 		return false
-	Manager.instance.hub.add_currency(-price)
-	if hex != null and hex.structure != null:
-		var site := hex.structure.instance as QuestObjective
-		if site != null: site.apply_site_state(active_incident.previous_state)
 	_finish_incident(false)
 	return true
 
-func _finish_incident(commissioned: bool) -> void:
-	var definition := active_incident.definition
+func _finish_incident(commissioned: bool, crew: Array[String] = []) -> void:
+	var incident := active_incident
+	if incident == null: return
+	var definition := incident.definition
 	resolved_incidents[definition.id] = true
 	active_incident = null
 	incident_remaining = incident_interval
+	Manager.instance.continuing.record_incident(definition.title_key, commissioned, crew)
+	if not commissioned:
+		Manager.instance.hub.add_currency(-definition.funding_cost)
+		var hex := Manager.instance.transport.get_grid().get_hex_at_cube_id(incident.site)
+		var site := hex.structure.instance as QuestObjective if hex != null and hex.structure != null else null
+		if site != null: site.apply_site_state(incident.previous_state)
 	if commissioned: Manager.instance.hub.add_currency(definition.coin_reward)
 	Manager.instance.toast.notify_report(tr("COMMUNITY_INCIDENT_RESOLVED") % definition.get_title(), GameUI.SUCCESS)
 	changed.emit()

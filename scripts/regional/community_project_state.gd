@@ -5,4 +5,5 @@ var fieldwork_done := false
 var completed := false
 var funded := false # Legacy save data; permanent projects no longer offer funding.
 var fieldwork_site := Vector3i.MAX
+var fieldwork_crew := ""
 var blueprint_issued := false

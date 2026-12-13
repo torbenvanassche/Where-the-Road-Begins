@@ -43,10 +43,10 @@ func _ready() -> void:
 	if continuing == null:
 		var navigation := GameplayNavigation.new()
 		navigation.name = "GameplayNavigation"
-		add_child(navigation)
 		continuing = ContinuingCampaign.new()
 		continuing.name = "ContinuingCampaign"
 		add_child(continuing)
+		add_child(navigation)
 	if hub != null and not hub.changed.is_connected(quests.queue_assignment):
 		hub.changed.connect(quests.queue_assignment)
 		hub.mapped_changed.connect(quests.queue_assignment)

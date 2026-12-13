@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="StoryChapterDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/helpers/story_chapter_definition.gd" id="chapter"]
+[ext_resource type="Script" path="res://scripts/helpers/story_objective.gd" id="objective"]
+
+[sub_resource type="Resource" id="expedition_return"]
+script = ExtResource("objective")
+text = "STORY_EXPEDITION_RETURN"
+condition = 2
+action = "expedition_plans"
+
+[resource]
+script = ExtResource("chapter")
+id = "expedition"
+title = "STORY_EXPEDITION_TITLE"
+purpose = "STORY_EXPEDITION_PURPOSE"
+guidance = "STORY_EXPEDITION_GUIDANCE"
+veteran_note = "STORY_EXPEDITION_NOTE"
+objectives = Array[ExtResource("objective")]([SubResource("expedition_return")])
+arrival_notice = "STORY_EXPEDITION_TITLE"
+presentation = 1

@@ -41,7 +41,7 @@ func _get_closest_trigger(prompt_only: bool) -> Interaction:
 	var marked := Manager.instance.campaign.destination if is_instance_valid(Manager.instance) else null
 
 	for trigger: Interaction in current_triggers:
-		if not HexBase.is_location_mapped(trigger):
+		if not is_instance_valid(trigger) or not HexBase.is_location_mapped(trigger):
 			continue
 		if not trigger.can_interact() or (prompt_only and not trigger.show_interaction_prompt):
 			continue

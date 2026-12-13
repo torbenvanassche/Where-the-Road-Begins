@@ -38,6 +38,15 @@ class_name QuestProfile extends Resource
 @export_range(-10, 10, 1) var stewardship_change: int = 0
 @export_range(-10, 10, 1) var regional_hazard_change: int = 0
 
+@export_group("Story Progress")
+@export var story_requirements: Array[StoryObjective] = []
+@export var completion_reward: ProgressionReward
+
+func is_available_for_story() -> bool:
+	if story_requirements.is_empty(): return true
+	return is_instance_valid(Manager.instance) and Manager.instance.continuing != null \
+		and Manager.instance.continuing.meets_all(story_requirements)
+
 func matches(quest_type_key: String) -> bool:
 	return quest_key == quest_type_key
 

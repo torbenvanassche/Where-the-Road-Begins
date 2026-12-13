@@ -46,6 +46,7 @@ class QuestSelection extends RefCounted:
 @onready var quest_support: VBoxContainer = $MarginContainer/Scroll/VBoxContainer/QuestSupport
 @onready var support_options: VBoxContainer = $MarginContainer/Scroll/VBoxContainer/QuestSupport/SupportOptions
 @onready var status_label: Label = $MarginContainer/Scroll/VBoxContainer/StatusLabel
+@onready var draft_brief: Label = $MarginContainer/DraftBrief
 @onready var actions_row: HBoxContainer = $MarginContainer/Actions
 @onready var finish_quest_creation: Button = $MarginContainer/Actions/FinishQuestCreation
 @onready var window: DraggableControl = $"../../../.."
@@ -71,6 +72,8 @@ var _preparation_item: ItemInfo
 var _refresh_gate: RefreshGate
 var forced_interaction: Interaction;
 var scout_only := false
+var story_draft_author := ""
+var story_draft_author_id := ""
 var _selected_support_ids: Array[String] = []
 var _support_selection_context := ""
 var _minimum_rank_available := false
@@ -127,11 +130,13 @@ func _configure_location_dropdown() -> void:
 func clear_forced_data() -> void:
 	forced_interaction = null
 	scout_only = false
+	story_draft_author = ""
 	_apply_mode_visibility()
 
 func setup_scouting_request() -> void:
 	forced_interaction = null
 	scout_only = true
+	story_draft_author = ""
 	_apply_mode_visibility()
 	if is_inside_tree():
 		_reset_ui()
@@ -141,6 +146,7 @@ func setup_scouting_request() -> void:
 func force_data(interaction: Interaction) -> void:
 	forced_interaction = interaction
 	scout_only = false
+	story_draft_author = ""
 	if is_inside_tree():
 		_reset_ui()
 		_connect_finish_button()
@@ -425,6 +431,8 @@ func _apply_scouting_request() -> void:
 
 func on_enter() -> void:
 	_reset_ui()
+	draft_brief.visible = not story_draft_author.is_empty()
+	if draft_brief.visible: draft_brief.text = tr("STORY_DRAFT_BRIEF") % story_draft_author
 	$MarginContainer/Scroll.scroll_vertical = 0
 	_connect_finish_button()
 	_connect_player_currency_signal()
@@ -447,6 +455,7 @@ func on_enter() -> void:
 		_add_location_option(hex)
 
 	if quest_location.item_count > 0:
+		if draft_brief.visible and _apply_story_draft_default(selector): return
 		if not _apply_opening_timber_default():
 			quest_location.select(0)
 			_on_location_selected(0)
@@ -454,19 +463,35 @@ func on_enter() -> void:
 		_set_status(tr("QUEST_CREATION_NO_AVAILABLE_QUESTS"))
 		_on_location_selected(-1);
 
+func _apply_story_draft_default(selector: QuestTargetSelector) -> bool:
+	var suitable_work: Array[String] = ["harvest", "forage", "fill", "draw_careful"]
+	for index in quest_location.item_count:
+		var location := quest_location.get_item_metadata(index) as HexBase
+		var jobs := selector.get_postable_types(location)
+		for job: String in suitable_work:
+			if not jobs.has(job): continue
+			quest_location.select(index)
+			_on_location_selected(index)
+			select_commission_type(job)
+			if _current_offer != null and _current_offer.minimum_crew_offer > 0:
+				reward_offer_spin_box.value = _current_offer.minimum_crew_offer
+			return true
+	return false
+
 func _apply_opening_timber_default() -> bool:
 	var woods := Manager.instance.campaign.get_opening_timber_target()
 	if woods == null:
 		return false
+	var timber_job := Manager.instance.campaign.chapter.preferred_timber_job
 	for index in quest_location.item_count:
 		if quest_location.get_item_metadata(index) != woods:
 			continue
 		if quest_location.selected != index or _current_offer == null:
 			quest_location.select(index)
 			_on_location_selected(index)
-		if _get_quest_type_key(quest_type.selected) != "harvest":
-			select_commission_type("harvest")
-		if _get_quest_type_key(quest_type.selected) == "harvest" and _current_offer != null and _current_offer.minimum_crew_offer > 0:
+		if _get_quest_type_key(quest_type.selected) != timber_job:
+			select_commission_type(timber_job)
+		if _get_quest_type_key(quest_type.selected) == timber_job and _current_offer != null and _current_offer.minimum_crew_offer > 0:
 			reward_offer_spin_box.value = _current_offer.minimum_crew_offer
 		return true
 	return false
@@ -502,7 +527,7 @@ func _create_quest() -> void:
 		quest_rank_experience,
 		_selected_support_ids,
 		_get_player_inventory(),
-		{},
+		_commission_context(location, quest_type_key),
 		_get_selected_preparation()
 	)
 	if not result.success:
@@ -896,7 +921,17 @@ func _create_selected_quest_preview() -> Quest:
 		-1
 	)
 	preview.set_selected_support_ids(_selected_support_ids)
+	preview.context.merge(_commission_context(location, quest_type_key))
 	return preview
+
+func _commission_context(location: HexBase, job: String) -> Dictionary[String, Variant]:
+	var context: Dictionary[String, Variant] = {}
+	if not story_draft_author.is_empty():
+		context[Quest.DRAFT_AUTHOR] = story_draft_author
+		context[Quest.DRAFT_AUTHOR_ID] = story_draft_author_id
+	var harvester := Manager.instance.campaign.get_arrival_harvester(location, job)
+	if not harvester.is_empty(): context[Quest.ARRIVAL_HARVESTER] = harvester
+	return context
 
 func _clear_optional_supports() -> void:
 	_selected_support_ids.clear()
@@ -1191,6 +1226,7 @@ func _create_scout_quest(location: HexBase, reward_amount: int) -> void:
 		"scout_direction_key": "QUEST_SCOUT_DIRECTION_%s" % [_get_requested_scout_direction()],
 		"scout_distance": _get_target_selector().get_scout_distance(location),
 	}
+	scout_context.merge(_commission_context(location, SCOUT_QUEST_KEY))
 	if _departs_at_dawn():
 		scout_context["scout_departure_day"] = Manager.instance.time_of_day.get_day_number() + 1
 	var no_supports: Array[String] = []

@@ -41,6 +41,7 @@ func _connect_campaign() -> void:
 	Manager.instance.add_child(_marker)
 	_campaign.changed.connect(_refresh)
 	_campaign.destination_changed.connect(_refresh)
+	_campaign.arrival_guide_changed.connect(_refresh)
 	_refresh()
 
 func _perform_primary_action() -> void:
@@ -48,9 +49,9 @@ func _perform_primary_action() -> void:
 		_campaign.perform_action(_primary_action, false)
 
 func _refresh() -> void:
-	var has_objective := _campaign.has_opening_objective()
+	var objective_key := _campaign.get_objective_key()
+	var has_objective := not objective_key.is_empty() and _campaign.arrival_phase != SettlementCampaign.Arrival.WAITING_TO_TALK
 	var target := _campaign.destination if HexBase.is_location_mapped(_campaign.destination) else null
-	var objective_key := _campaign.get_opening_objective_key()
 	if objective_key != _objective_key:
 		_objective_key = objective_key
 		_highlight_pending = not objective_key.is_empty()
@@ -72,7 +73,7 @@ func _process(_delta: float) -> void:
 		_update_visibility()
 	if not visible:
 		return
-	if destination_label.visible and _campaign.stage != SettlementCampaign.Stage.FIND_TIMBER and not HexBase.is_location_mapped(_campaign.destination):
+	if destination_label.visible and not is_instance_valid(_campaign.arrival_guide) and _campaign.stage != SettlementCampaign.Stage.FIND_TIMBER and not HexBase.is_location_mapped(_campaign.destination):
 		_refresh()
 		return
 	_update_waypoint()
@@ -83,20 +84,29 @@ func _process(_delta: float) -> void:
 
 func _update_waypoint(force := false) -> void:
 	var target := _campaign.destination if HexBase.is_location_mapped(_campaign.destination) else null
-	var use_gate := _campaign.stage == SettlementCampaign.Stage.FIND_TIMBER and target == null
+	var guide := _campaign.arrival_guide
+	var has_guide := is_instance_valid(guide)
+	var waiting_to_talk := _campaign.arrival_phase == SettlementCampaign.Arrival.WAITING_TO_TALK
+	var use_gate := _campaign.stage == SettlementCampaign.Stage.FIND_TIMBER and target == null and not has_guide and not waiting_to_talk
 	var player := Manager.instance.player_instance
 	var player_hex := player.get_hex() if use_gate and is_instance_valid(player) else null
 	if not force and player_hex == _route_hex:
 		return
 	_route_hex = player_hex
 	_waypoint_name = _campaign.destination_name
-	if use_gate:
+	if has_guide:
+		target = guide
+		_waypoint_name = guide.get_display_name()
+	elif use_gate:
 		target = _campaign.get_opening_gate(player_hex)
 		if HexBase.is_location_mapped(target):
 			_waypoint_name = tr("CAMPAIGN_DESTINATION_GATE")
 		else:
 			target = null
-		step_label.text = tr("CAMPAIGN_TIMBER_STEP_EXIT_VILLAGE") if target != null else _campaign.get_step_text()
+		if _campaign.arrival_phase == SettlementCampaign.Arrival.NONE and target != null:
+			step_label.text = tr("CAMPAIGN_TIMBER_STEP_EXIT_VILLAGE")
+		else:
+			step_label.text = _campaign.get_step_text()
 	_marker.track(target)
 	destination_label.visible = target != null
 	if target == null:

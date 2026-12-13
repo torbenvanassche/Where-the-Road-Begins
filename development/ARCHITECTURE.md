@@ -9,6 +9,8 @@ depend on a specific journal tab or a particular window being open.
 | Area | Owner | Extension point |
 | --- | --- | --- |
 | Scene/item discovery | `GameContentCatalog`, `DataManager` | Explicit resources in `resources/catalogs/default_game_content.tres` |
+| Story and unlocks | `SettlementCampaign`, `ContinuingCampaign`, `RegionalProgression` | `resources/campaign/` and the Story Progress fields on quest profiles |
+| Conversations | `StoryConversations`, `StoryLine` | `resources/campaign/story_conversations.tres` and `translations/translations.csv` |
 | World generation | `HexGrid`, `MainGrid`, `StarterLayoutPlan`, `GenerationBudget` | Versioned terrain constraints, budgeted searches and finite world/pacing settings; see `WORLD_GENERATION.md` |
 | NPC work | `QuestManager`, `QuestPostingService`, `OperationManager` | Quest profiles, supplies, outcomes, role requirements |
 | World sites | `QuestObjective` subclasses | State-specific behaviours and occupation rules |
@@ -27,6 +29,47 @@ callers and checkpoint inside loops. Use `HexAStar.rebuild_budgeted` during
 startup or paused restoration; its graph is incomplete until the await finishes.
 Keep new world-generation settings in `GameSnapshot.WORLD_SETTINGS`. Existing
 saves without `generation_version` use version 1; new worlds use version 2.
+
+## Add a chapter, commission, or unlock
+
+- Open `resources/campaign/opening_chapter.tres` to edit the veteran's notes,
+  the starter commission, the request count, and the forge and partnership
+  rewards. Completion Requirements adds milestones between the first partnership
+  and the continuing story.
+- Open `resources/campaign/continuing_story.tres` to arrange chapters. Add a
+  `StoryChapterDefinition` with a stable ID before the epilogue and set its
+  text and Objectives in the Inspector. The journal shows the first chapter
+  with an unmet objective. Text fields accept literal text or translation keys.
+- Duplicate a `QuestProfile` from `resources/quest_profiles/`. Give it a new
+  Quest Key and keep a Behaviour that the chosen site already supports. Add the
+  profile to the relevant commission set in `resources/regional/catalog.tres`
+  or to Quest Profiles on the site's scene. The profile controls supplies, rank,
+  duration, outcomes, and rewards.
+- A Story Objective can check a successful commission, a community project,
+  a recipe unlock, or an existing story milestone. A commission check uses its
+  Quest Key and can also specify a site kind. Copy the same type of check into
+  Story Requirements on a quest profile to gate when that commission appears.
+  Use a milestone the player can reach before the commission becomes available.
+- Assign a Completion Reward to a chapter or quest to award coins, prestige,
+  journal unlocks, or recipes. Recipe items need their own Recipe Unlock Key.
+  Quest rewards are paid on successful completion, and chapter rewards are
+  paid once per saved chapter ID. Keep existing IDs stable across edits.
+
+## Edit story conversations
+
+- Open `resources/campaign/story_conversations.tres`. Each Arrival Walk beat
+  has an ordered list of lines. Caption Seconds controls the time for each line.
+  Prefix Speaker puts a name on the fixed subtitle. Participant uses the
+  adventurer guiding the walk. The old expedition report stays in the journal.
+- Reactions use the same line resource. The timber reaction uses the actual
+  commission lead, and the expedition and handover use the returning crew's
+  lead. Clearing a reaction leaves the recorded crew credit and milestone intact.
+- Put shipped copy in `translations/translations.csv` and assign its key in
+  Text Key. Lines can use `{speaker}`. Timber collection also supports
+  `{crew}`. The later timber reflection supports `{job}` and the promotion
+  supports `{rank}` and `{job}`. The forge reaction uses `{coins}`.
+  Expedition and handover support `{crew}`, `{site}`, and `{job}`.
+  Handover also supports `{mentor}`.
 
 ## Add a community project
 

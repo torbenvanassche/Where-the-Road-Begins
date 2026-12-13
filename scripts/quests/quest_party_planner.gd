@@ -13,6 +13,8 @@ static func build(quest: Quest, available_npcs: Array[NPC], offered_pay := -1) -
 		return null
 
 	var best_assignment: Assignment = null
+	var prefers_new_lead: bool = quest.context.has(Quest.DRAFT_AUTHOR)
+	var arrival_lead := str(quest.context.get(Quest.ARRIVAL_HARVESTER, ""))
 	for primary: NPC in available_npcs:
 		if primary == null:
 			continue
@@ -39,13 +41,21 @@ static func build(quest: Quest, available_npcs: Array[NPC], offered_pay := -1) -
 
 		if not complete:
 			continue
-		if best_assignment == null or score > best_assignment.score:
-			best_assignment = Assignment.new()
-			best_assignment.quest = quest
-			best_assignment.primary = primary
-			best_assignment.supports = support_assignments
-			best_assignment.members = members
-			best_assignment.score = score
+		if best_assignment != null:
+			var leads_arrival := not arrival_lead.is_empty() and primary.get_display_name() == arrival_lead
+			var best_leads_arrival := not arrival_lead.is_empty() and best_assignment.primary.get_display_name() == arrival_lead
+			if leads_arrival != best_leads_arrival:
+				if not leads_arrival: continue
+			elif prefers_new_lead and primary.rank_experience != best_assignment.primary.rank_experience:
+				if primary.rank_experience > best_assignment.primary.rank_experience: continue
+			elif score <= best_assignment.score:
+				continue
+		best_assignment = Assignment.new()
+		best_assignment.quest = quest
+		best_assignment.primary = primary
+		best_assignment.supports = support_assignments
+		best_assignment.members = members
+		best_assignment.score = score
 	return best_assignment
 
 static func get_minimum_offer(quest: Quest, available_npcs: Array[NPC]) -> int:

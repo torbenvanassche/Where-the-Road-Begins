@@ -35,7 +35,13 @@ support_row_scene = ExtResource("7_support_row")
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Scroll" type="ScrollContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer" index="0"]
+[node name="DraftBrief" type="Label" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer" index="0"]
+visible = false
+layout_mode = 2
+theme_type_variation = &"StatusAccentLabel"
+autowrap_mode = 3
+
+[node name="Scroll" type="ScrollContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer" index="1"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
@@ -364,7 +370,7 @@ text = "QUEST_CREATION_NO_AVAILABLE_QUESTS"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="Actions" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer" index="1" unique_id=605675596]
+[node name="Actions" type="HBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/QuestCreation/MarginContainer" index="2" unique_id=605675596]
 layout_mode = 2
 size_flags_horizontal = 3
 alignment = 1

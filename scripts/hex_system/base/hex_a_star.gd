@@ -107,7 +107,7 @@ func update_hex(hex: HexBase) -> void:
 			if not are_points_connected(point_id, neighbor_id):
 				connect_points(point_id, neighbor_id, true)
 
-func get_hex_path(start_cube: Vector3i, end_cube: Vector3i) -> Array[HexBase]:
+func get_hex_path(start_cube: Vector3i, end_cube: Vector3i, avoid: Array[Vector3i] = []) -> Array[HexBase]:
 	var result: Array[HexBase] = []
 
 	if not cube_to_id.has(start_cube) or not cube_to_id.has(end_cube):
@@ -116,7 +116,16 @@ func get_hex_path(start_cube: Vector3i, end_cube: Vector3i) -> Array[HexBase]:
 	var start_id := cube_to_id[start_cube]
 	var end_id := cube_to_id[end_cube]
 
+	var disabled_for_query := PackedInt64Array()
+	for cube: Vector3i in avoid:
+		if not cube_to_id.has(cube): continue
+		var point := cube_to_id[cube]
+		if point == start_id or point == end_id or is_point_disabled(point): continue
+		set_point_disabled(point)
+		disabled_for_query.append(point)
 	var id_path := get_id_path(start_id, end_id)
+	for point: int in disabled_for_query:
+		set_point_disabled(point, false)
 
 	for point_id in id_path:
 		var cube_id := id_to_cube[point_id]

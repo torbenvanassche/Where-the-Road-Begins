@@ -9,6 +9,8 @@
 [ext_resource type="Script" uid="uid://b2wjb40qlkbuf" path="res://scripts/structures/loot_table.gd" id="table"]
 [ext_resource type="Resource" uid="uid://c1h73wfy4bsm" path="res://resources/item_info/travel_rations.tres" id="travel_rations"]
 [ext_resource type="Resource" uid="uid://duoiqc12vrtx2" path="res://resources/item_info/work_supplies.tres" id="work_supplies"]
+[ext_resource type="Resource" path="res://resources/item_info/surveyors_kit.tres" id="kit"]
+[ext_resource type="Script" path="res://scripts/helpers/progression_reward.gd" id="progress"]
 
 [sub_resource type="Resource" id="loot_gold_ore"]
 script = ExtResource("entry")
@@ -24,6 +26,10 @@ script = ExtResource("outcome")
 loot_table = SubResource("loot")
 next_state = "SECURED"
 message_key = "REGIONAL_QUEST_CATALOGUE_REPORT"
+
+[sub_resource type="Resource" id="unlock_kit"]
+script = ExtResource("progress")
+recipes = Array[ExtResource("item")]([ExtResource("kit")])
 
 [resource]
 script = ExtResource("profile")
@@ -45,3 +51,4 @@ outcomes = Array[ExtResource("outcome")]([SubResource("result")])
 blocked_by_active_occupation = true
 guild_reputation_reward = 4
 stewardship_change = 1
+completion_reward = SubResource("unlock_kit")

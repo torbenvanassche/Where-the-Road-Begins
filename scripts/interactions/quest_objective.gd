@@ -461,6 +461,7 @@ func _filter_profile_states(types: Array[String], active_state_name: String) -> 
 		if profile == null or (
 			profile.is_available_for_state(active_state_name)
 			and profile.is_available_for_occupation(active_occupation, revealed_occupation)
+			and profile.is_available_for_story()
 		):
 			filtered.append(quest_type)
 	return filtered

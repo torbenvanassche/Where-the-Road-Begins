@@ -8,6 +8,15 @@
 [ext_resource type="Resource" path="res://resources/item_info/work_supplies.tres" id="regional_work"]
 
 [ext_resource type="Resource" path="res://resources/item_info/travel_rations.tres" id="regional_rations"]
+[ext_resource type="Resource" path="res://resources/item_info/delvers_harness.tres" id="harness"]
+[ext_resource type="Script" path="res://scripts/helpers/progression_reward.gd" id="progress"]
+
+[sub_resource type="Resource" id="unlock_harness"]
+script = ExtResource("progress")
+journal_tasks = Array[String](["expedition_deep_mine"])
+recipes = Array[ExtResource("3_f1xbk")]([ExtResource("harness")])
+notice = "EXPEDITION_HARNESS_UNLOCKED"
+required_quest_flag = "deep_mine_contract_succeeded"
 
 [resource]
 script = ExtResource("1_profile")
@@ -36,3 +45,4 @@ stewardship_change = 0
 result_description_key = "REGIONAL_EXISTING_DEEP_RESULT"
 
 required_supplies = Dictionary[ExtResource("3_f1xbk"), int]({ExtResource("regional_work"): 1, ExtResource("regional_rations"): 1})
+completion_reward = SubResource("unlock_harness")

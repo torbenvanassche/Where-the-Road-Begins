@@ -54,6 +54,7 @@ func setup_npc(selected_npc: NPC) -> void:
 func _ready() -> void:
 	if not retire_button.pressed.is_connected(_on_retire_pressed):
 		retire_button.pressed.connect(_on_retire_pressed)
+	Manager.instance.continuing.chronicle.changed.connect(_refresh_career_notes)
 
 func on_enter() -> void:
 	_refresh()
@@ -62,6 +63,7 @@ func _refresh() -> void:
 	if not is_node_ready():
 		return
 	_clear_slots()
+	_refresh_career_notes()
 	if npc == null:
 		name_label.text = tr("NPC_DETAILS_NO_NPC")
 		rank_label.text = ""
@@ -96,6 +98,11 @@ func _refresh() -> void:
 	_set_equipment_slot(SLOT_TOOL, tr("NPC_EQUIPMENT_TOOL"), npc.equipment.tool)
 	_set_equipment_slot(SLOT_ACCESSORY, tr("NPC_EQUIPMENT_ACCESSORY"), npc.equipment.accessory)
 	_request_window_fit()
+
+func _refresh_career_notes() -> void:
+	var notes := Manager.instance.continuing.chronicle.get_career_notes(npc.career_id) if is_instance_valid(npc) else ""
+	%CareerNotes.text = notes
+	%CareerNotesSection.visible = not notes.is_empty()
 
 func _refresh_condition(_person: NPC = null) -> void:
 	if not is_instance_valid(npc) or not is_node_ready(): return

@@ -98,6 +98,8 @@ func register_npc(npc: NPC) -> void:
 			npc.injuries_changed.connect(_on_npc_activity_changed)
 		if not npc.rank_progress_changed.is_connected(faction_activity_changed.emit):
 			npc.rank_progress_changed.connect(faction_activity_changed.emit)
+		if not SaveGames.is_loading and Manager.instance.continuing != null:
+			Manager.instance.continuing.chronicle.record(npc, "joined", npc.get_role_label())
 		changed.emit()
 
 func unregister_npc(npc: NPC) -> void:
