@@ -80,7 +80,8 @@ func decode(value: Variant) -> Variant:
 		return dictionary
 	if value.has("$npc"): return npcs.get(value["$npc"])
 	if value.has("$service"):
-		return Manager.instance.hub if value["$service"] == "hub" else Manager.instance.player_instance
+		if value["$service"] == "hub": return Manager.instance.hub
+		return Manager.instance.player_instance
 	if value.has("$quest"): return quests.get(value["$quest"])
 	if value.has("$hex"):
 		var coord: Vector3i = decode(value["$hex"])

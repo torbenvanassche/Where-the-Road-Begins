@@ -57,35 +57,35 @@ func _process(_delta: float) -> void:
 		_controller_root_id = 0
 		_focused_control_id = 0
 		return
-	var owner := get_viewport().gui_get_focus_owner()
+	var focus_owner := get_viewport().gui_get_focus_owner()
 	# Popup menus manage their own focus outside their owning screen's subtree.
-	if owner != null and owner.get_window() != get_viewport().get_window(): return
+	if focus_owner != null and focus_owner.get_window() != get_viewport().get_window(): return
 	var entering := _controller_root_id != root.get_instance_id()
 	_controller_root_id = root.get_instance_id()
-	var valid_focus: bool = controller_ui.can_focus_in(root, owner)
+	var valid_focus: bool = controller_ui.can_focus_in(root, focus_owner)
 	if entering or not valid_focus:
 		var target: Control = controller_ui.restore_focus(root)
 		if target == null and not valid_focus:
 			target = _first_focusable(root)
-		if target != null and target != owner:
+		if target != null and target != focus_owner:
 			target.grab_focus()
-	owner = get_viewport().gui_get_focus_owner()
-	if entering and controller_ui.can_focus_in(root, owner):
-		controller_ui.remember_focus(root, owner)
-	if owner != null and owner.get_instance_id() != _focused_control_id:
-		_focused_control_id = owner.get_instance_id()
-		var parent := owner.get_parent()
+	focus_owner = get_viewport().gui_get_focus_owner()
+	if entering and controller_ui.can_focus_in(root, focus_owner):
+		controller_ui.remember_focus(root, focus_owner)
+	if focus_owner != null and focus_owner.get_instance_id() != _focused_control_id:
+		_focused_control_id = focus_owner.get_instance_id()
+		var parent := focus_owner.get_parent()
 		while parent != null:
 			if parent is ScrollContainer:
-				parent.ensure_control_visible(owner)
+				parent.ensure_control_visible(focus_owner)
 			parent = parent.get_parent()
 
-func _remember_controller_focus(owner: Control) -> void:
+func _remember_controller_focus(focus_owner: Control) -> void:
 	if current_input_device != InputDevice.CONTROLLER or is_remapping:
 		return
 	var root: Node = controller_ui.active_root()
-	if root != null and controller_ui.can_focus_in(root, owner):
-		controller_ui.remember_focus(root, owner)
+	if root != null and controller_ui.can_focus_in(root, focus_owner):
+		controller_ui.remember_focus(root, focus_owner)
 
 func _first_focusable(node: Node) -> Control:
 	if node.is_queued_for_deletion(): return null

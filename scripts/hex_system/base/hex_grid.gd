@@ -136,6 +136,8 @@ func _ready() -> void:
 
 	_apply_seed_to_region_noise()
 	for coordinate: Vector2i in initial_chunk_override: _retained_chunk_coords[coordinate] = true
+	# MainGrid's override yields while it generates the terrain plan.
+	@warning_ignore("redundant_await")
 	await _prepare_terrain_plan()
 	loading_progress.report(0.10, "LOADING_TERRAIN")
 	_initial_tile_total = _get_initial_chunk_coords().size() * chunk_size.x * chunk_size.y

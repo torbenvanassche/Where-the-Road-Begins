@@ -71,29 +71,29 @@ func _process(delta: float) -> void:
 		return
 
 	var menu := active_root()
-	var owner: Control = null
+	var focus_owner: Control = null
 	if menu == null:
 		ContentSlotUI.cancel_controller_transfer()
 	else:
 		var focused := get_viewport().gui_get_focus_owner()
 		if can_focus_in(menu, focused):
-			owner = focused
+			focus_owner = focused
 
-	_update_focus_outline(owner)
-	var scroll := _scroll_target(owner, menu) if menu != null and not InputManager.is_remapping else null
-	_update_hints(menu, owner, scroll != null)
+	_update_focus_outline(focus_owner)
+	var scroll := _scroll_target(focus_owner, menu) if menu != null and not InputManager.is_remapping else null
+	_update_hints(menu, focus_owner, scroll != null)
 	_position_dock(menu)
 	if scroll != null:
 		_scroll_menu(scroll, delta)
 
-func _update_focus_outline(owner: Control) -> void:
+func _update_focus_outline(focus_owner: Control) -> void:
 	# Texture buttons and sliders lack the shared Button focus style.
-	if not (owner is TextureButton or owner is Slider or owner is TabBar or owner is ScrollBar):
+	if not (focus_owner is TextureButton or focus_owner is Slider or focus_owner is TabBar or focus_owner is ScrollBar):
 		_focus_clip.hide()
 		return
-	var outline := owner.get_global_rect()
+	var outline := focus_owner.get_global_rect()
 	var clip := get_viewport().get_visible_rect().intersection(outline)
-	var parent := owner.get_parent() as CanvasItem
+	var parent := focus_owner.get_parent() as CanvasItem
 	while parent != null:
 		if parent is Control and parent.clip_contents:
 			clip = clip.intersection(parent.get_global_rect())
@@ -107,12 +107,12 @@ func _update_focus_outline(owner: Control) -> void:
 	_focus_outline.size = outline.size
 	_focus_clip.show()
 
-func _update_hints(menu: Node, owner: Control, can_scroll: bool) -> void:
+func _update_hints(menu: Node, focus_owner: Control, can_scroll: bool) -> void:
 	var placing := menu == null and WorldPlacement.structure != null
 	var remapping := menu != null and InputManager.is_remapping
 	var transferring := ContentSlotUI.controller_transfer_active()
-	var slot := owner as ContentSlotUI
-	var confirm_key := _get_confirm_key(owner, transferring)
+	var slot := focus_owner as ContentSlotUI
+	var confirm_key := _get_confirm_key(focus_owner, transferring)
 	_journal.visible = menu == null and not placing
 	_confirm.visible = placing or (not remapping and not confirm_key.is_empty())
 	_back.visible = placing or (menu != null and not remapping)
@@ -129,10 +129,10 @@ func _update_hints(menu: Node, owner: Control, can_scroll: bool) -> void:
 			_confirm.configure("ui_accept", confirm_key)
 		_back.configure("cancel", "UI_CANCEL_TRANSFER" if transferring else "UI_BACK")
 
-	var tooltip := tr(owner.tooltip_text) if owner != null else ""
+	var tooltip := tr(focus_owner.tooltip_text) if focus_owner != null else ""
 	if remapping:
 		tooltip = tr("UI_REBIND_WAIT")
-	elif owner is LineEdit and owner.get_parent() is SpinBox:
+	elif focus_owner is LineEdit and focus_owner.get_parent() is SpinBox:
 		var adjust := tr("UI_ADJUST_VALUE") % [InputManager.action_label("ui_left"), InputManager.action_label("ui_right"), InputManager.action_label("ui_focus_prev"), InputManager.action_label("ui_focus_next")]
 		tooltip = adjust + ("\n" + tooltip if not tooltip.is_empty() else "")
 	_details.visible = not tooltip.is_empty()
@@ -140,14 +140,14 @@ func _update_hints(menu: Node, owner: Control, can_scroll: bool) -> void:
 	_hints.visible = not remapping
 	_dock.show()
 
-func _get_confirm_key(owner: Control, transferring: bool) -> String:
-	if owner is LineEdit:
-		return "UI_EDIT_TEXT" if owner.editable else ""
-	if not owner is BaseButton or owner.disabled:
+func _get_confirm_key(focus_owner: Control, transferring: bool) -> String:
+	if focus_owner is LineEdit:
+		return "UI_EDIT_TEXT" if focus_owner.editable else ""
+	if not focus_owner is BaseButton or focus_owner.disabled:
 		return ""
-	if not owner is ContentSlotUI:
+	if not focus_owner is ContentSlotUI:
 		return "UI_CONFIRM"
-	var slot := owner as ContentSlotUI
+	var slot := focus_owner as ContentSlotUI
 	if not slot.can_drag or slot.contentSlot == null or not slot.contentSlot.is_unlocked:
 		return ""
 	if transferring:
@@ -158,8 +158,8 @@ func _get_confirm_key(owner: Control, transferring: bool) -> String:
 		return "UI_PICK_UP"
 	return ""
 
-func _scroll_target(owner: Node, menu: Node) -> ScrollContainer:
-	var node := owner
+func _scroll_target(focus_owner: Node, menu: Node) -> ScrollContainer:
+	var node := focus_owner
 	while node != null:
 		if node is ScrollContainer and _has_vertical_overflow(node):
 			return node
@@ -264,7 +264,7 @@ func _input(event: InputEvent) -> void:
 	if InputManager.is_remapping or not (event is InputEventJoypadButton or event is InputEventJoypadMotion): return
 	var root := active_root()
 	if root == null: return
-	var owner := get_viewport().gui_get_focus_owner()
+	var focus_owner := get_viewport().gui_get_focus_owner()
 	if $Keyboard.visible and event.is_action_pressed("cancel"):
 		$Keyboard.dismiss(false)
 		get_viewport().set_input_as_handled()
@@ -277,18 +277,18 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_focus_prev"):
 		var controls := focusable_controls(root)
 		if not controls.is_empty():
-			var index := controls.find(owner)
+			var index := controls.find(focus_owner)
 			var direction := 1 if event.is_action_pressed("ui_focus_next") else -1
 			controls[posmod(index + direction, controls.size())].grab_focus()
 		get_viewport().set_input_as_handled()
 		return
 	# SpinBox delegates focus to its LineEdit, whose arrows otherwise edit text.
-	if owner is LineEdit and owner.get_parent() is SpinBox:
-		var spin := owner.get_parent() as SpinBox
+	if focus_owner is LineEdit and focus_owner.get_parent() is SpinBox:
+		var spin := focus_owner.get_parent() as SpinBox
 		if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
 			if spin.editable:
 				spin.value += spin.step * (-1 if event.is_action_pressed("ui_left") else 1)
 			get_viewport().set_input_as_handled()
-	elif owner is LineEdit and owner.editable and event.is_action_pressed("ui_accept"):
-		$Keyboard.open_for(owner)
+	elif focus_owner is LineEdit and focus_owner.editable and event.is_action_pressed("ui_accept"):
+		$Keyboard.open_for(focus_owner)
 		get_viewport().set_input_as_handled()

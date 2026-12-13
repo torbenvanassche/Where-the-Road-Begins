@@ -137,13 +137,13 @@ func _build_terrain_markings(mesh_to_tile: Transform3D, traversable_edges: int) 
 	return surface.commit()
 
 func _add_marking(
-	surface: SurfaceTool, shape: PackedVector2Array, outward: Vector2, scale: float,
+	surface: SurfaceTool, shape: PackedVector2Array, outward: Vector2, marking_scale: float,
 	lift: float, color: Color, faces: PackedVector3Array, bounds: AABB
 ) -> void:
 	var tangent := Vector2(-outward.y, outward.x)
 	var outline := PackedVector2Array()
 	for point: Vector2 in shape:
-		outline.append((outward * point.x + tangent * point.y) * scale)
+		outline.append((outward * point.x + tangent * point.y) * marking_scale)
 
 	# Clip to the imported triangles so the markings follow each side of a crease.
 	for i in range(0, faces.size(), 3):

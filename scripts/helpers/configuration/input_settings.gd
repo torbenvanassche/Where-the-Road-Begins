@@ -94,7 +94,7 @@ func _event_to_string(event: InputEvent) -> String:
 func _string_to_event(value: String) -> InputEvent:
 	if value.begins_with("key:"):
 		var key := InputEventKey.new()
-		key.physical_keycode = value.get_slice(":", 1).to_int()
+		key.physical_keycode = value.get_slice(":", 1).to_int() as Key
 		key.shift_pressed = value.get_slice(":", 2) == "1"
 		key.ctrl_pressed = value.get_slice(":", 3) == "1"
 		key.alt_pressed = value.get_slice(":", 4) == "1"
@@ -102,11 +102,11 @@ func _string_to_event(value: String) -> InputEvent:
 		return key
 	if value.begins_with("joy_button_"):
 		var button := InputEventJoypadButton.new()
-		button.button_index = value.get_slice("_", 2).to_int()
+		button.button_index = value.get_slice("_", 2).to_int() as JoyButton
 		return button
 	if value.begins_with("joy_axis_"):
 		var axis := InputEventJoypadMotion.new()
-		axis.axis = value.get_slice("_", 2).to_int()
+		axis.axis = value.get_slice("_", 2).to_int() as JoyAxis
 		axis.axis_value = value.get_slice("_", 3).to_float()
 		return axis
 	if value.begins_with("mouse_"):

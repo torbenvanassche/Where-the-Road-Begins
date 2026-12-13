@@ -1,17 +1,17 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://8u23t5lkioxi"]
 
-[node name="BindingGroup" type="ScrollContainer"]
-horizontal_scroll_mode = 0
+[node name="BindingGroup" type="ScrollContainer" unique_id=392359800]
 follow_focus = true
+horizontal_scroll_mode = 0
 
-[node name="Margin" type="MarginContainer" parent="."]
+[node name="Margin" type="MarginContainer" parent="." unique_id=348293209]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/margin_left = 10
-theme_override_constants/margin_right = 10
 theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 10
 
-[node name="Rows" type="VBoxContainer" parent="Margin"]
+[node name="Rows" type="VBoxContainer" parent="Margin" unique_id=1439840330]
 layout_mode = 2
 theme_override_constants/separation = 6
