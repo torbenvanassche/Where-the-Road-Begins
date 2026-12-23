@@ -31,9 +31,29 @@ prefix_speaker = true
 script = ExtResource("line")
 text_key = "ARRIVAL_MEET_LINE"
 
+[sub_resource type="Resource" id="mentor"]
+script = ExtResource("line")
+text_key = "GUILD_MENTOR_BOARD"
+prefix_speaker = true
+
+[sub_resource type="Resource" id="waiting"]
+script = ExtResource("line")
+text_key = "GUILD_MENTOR_GATE"
+prefix_speaker = true
+
+[sub_resource type="Resource" id="next_return"]
+script = ExtResource("line")
+text_key = "GUILD_NEXT_RETURN"
+prefix_speaker = true
+
 [sub_resource type="Resource" id="return"]
 script = ExtResource("line")
 text_key = "ARRIVAL_RETURN_LINE"
+
+[sub_resource type="Resource" id="successor"]
+script = ExtResource("line")
+text_key = "GUILD_SUCCESSOR_BOARD"
+prefix_speaker = true
 
 [sub_resource type="Resource" id="timber"]
 script = ExtResource("line")
@@ -59,3 +79,7 @@ forge_opened = SubResource("forge")
 first_promotion = SubResource("promotion")
 expedition_returned = SubResource("expedition")
 handover_returned = SubResource("handover")
+mentor_at_board = SubResource("mentor")
+mentor_at_gate = SubResource("waiting")
+successor_at_board = SubResource("successor")
+next_crew_returned = SubResource("next_return")

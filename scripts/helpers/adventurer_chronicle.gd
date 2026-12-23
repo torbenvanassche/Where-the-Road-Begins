@@ -26,19 +26,16 @@ func record_existing(id: String, milestone: String, detail: String) -> void:
 
 func record_commission(npc: NPC, quest: Quest, promoted: bool, injured: bool) -> void:
 	var milestones := get_milestones(npc.career_id)
-	var campaign := Manager.instance.campaign
 	if quest.outcome == null or not quest.outcome.is_dangerous:
 		if not milestones.has("first_commission"):
 			record(npc, "first_commission", quest.get_display_name())
 		elif npc.career_id == timber_lead_id and not milestones.has("after_timber") and quest.get_display_name() != milestones.first_commission:
 			record(npc, "after_timber", quest.get_display_name())
-			campaign.play_reaction(campaign.conversations.timber_followup, npc.get_display_name(), {"job": quest.get_display_name()})
 		if not injured and milestones.has("injury"):
 			record(npc, "return_after_injury", quest.get_display_name())
 	if promoted and not milestones.has("promotion"):
 		var rank := npc.get_rank_label()
 		record(npc, "promotion", rank)
-		campaign.play_reaction(campaign.conversations.first_promotion, npc.get_display_name(), {"rank": rank, "job": quest.get_display_name()})
 	if injured: record(npc, "injury", quest.get_display_name())
 
 func record_timber(npc: NPC) -> void:
@@ -53,7 +50,7 @@ func get_career_notes(id: String) -> String:
 	var notes := PackedStringArray()
 	var milestones := get_milestones(id)
 	for milestone: String in milestones:
-		var line := TranslationServer.translate("CAREER_%s" % milestone.to_upper())
+		var line := String(TranslationServer.translate("CAREER_%s" % milestone.to_upper()))
 		var detail: String = milestones[milestone]
 		notes.append(line if detail.is_empty() else line % detail)
 	return "\n".join(notes)

@@ -15,3 +15,9 @@ extends Resource
 @export var first_promotion: StoryLine
 @export var expedition_returned: StoryLine
 @export var handover_returned: StoryLine
+
+@export_group("Mentorship")
+@export var mentor_at_board: StoryLine
+@export var mentor_at_gate: StoryLine
+@export var successor_at_board: StoryLine
+@export var next_crew_returned: StoryLine

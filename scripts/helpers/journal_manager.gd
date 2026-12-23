@@ -39,7 +39,10 @@ func is_task_completed(task_id: String) -> bool:
 	return task != null and task.completed
 
 func get_task(task_id: String) -> JournalTask:
-	for entry in get_entries():
+	# Record early work even if its page is still hidden. Only get_entries filters the UI.
+	for resource: Resource in entries:
+		var entry := resource as JournalEntry
+		if entry == null: continue
 		for task in entry.get_tasks():
 			if task.id == task_id:
 				return task

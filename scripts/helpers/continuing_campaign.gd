@@ -2,13 +2,11 @@ class_name ContinuingCampaign
 extends Node
 
 signal changed()
-signal draft_requested(author: NPC)
+signal draft_requested(author: NPC, source: Control)
 
-const MINE_JOBS: Array[String] = ["deep_extract", "deepen", "prospect", "reinforce", "reopen", "brace", "shore_reopen"]
-const RUINS_JOBS: Array[String] = ["catalogue", "survey", "secure", "salvage", "delve"]
+const MINE_JOBS: Array[String] = ["deep_extract", "deepen", "prospect", "reinforce", "reopen", "quick_reopen"]
+const RUINS_JOBS: Array[String] = ["catalogue", "survey", "secure", "salvage", "delve", "relic_recovery"]
 const WOODS_JOBS: Array[String] = ["secure"]
-const WATER_JOBS: Array[String] = ["protect_spring", "maintain", "purify"]
-const REPAIR_JOBS: Array[String] = ["brace", "reinforce", "shore_reopen", "quick_reopen"]
 
 var reward_paid := false
 var resilience: Dictionary = {}
@@ -84,7 +82,7 @@ func restore_legacy_careers() -> void:
 		if new_lead != null: chronicle.record(new_lead, "handover", str(handover.author))
 
 func chapter() -> StoryChapterDefinition:
-	var latest: StoryChapterDefinition
+	var latest: StoryChapterDefinition = null
 	if story == null: return latest
 	for definition: StoryChapterDefinition in story.chapters:
 		if definition == null: continue
@@ -107,7 +105,7 @@ func objective_met(objective: StoryObjective) -> bool:
 		StoryObjective.Condition.OPENING_COMPLETE: return manager.regional.chapter_complete
 		StoryObjective.Condition.COMMUNITY_PROJECT: return manager.regional.project_complete(objective.target_id)
 		StoryObjective.Condition.SUCCESSFUL_COMMISSION:
-			return completed_commissions.has(_commission_key(objective.target_id, objective.quest_site_kind))
+			return has_completed_commission(objective.target_id, objective.quest_site_kind)
 		StoryObjective.Condition.RECIPE_UNLOCKED: return manager.regional.unlocked_recipes.has(objective.target_id)
 		StoryObjective.Condition.SETTLEMENT_SERVICE:
 			return is_instance_valid(manager.active_settlement) and manager.active_settlement.has_service(objective.target_id)
@@ -119,6 +117,12 @@ func objectives() -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var current := chapter()
 	if current == null: return rows
+	if current.presentation == StoryChapterDefinition.Presentation.EPILOGUE and not handover.is_empty():
+		var draft := active_draft()
+		if draft != null:
+			var collect := draft.is_state(Quest.QuestState.COMPLETE)
+			var label := tr("STORY_COLLECT_COMMISSION_REPORT" if collect else "STORY_FOLLOW_COMMISSION")
+			rows.append({"text": label % draft.get_display_name(), "done": false, "action": "board" if collect else "commissions", "ready": collect, "index": -1})
 	for index in current.objectives.size():
 		var objective := current.objectives[index]
 		if objective == null: continue
@@ -126,8 +130,8 @@ func objectives() -> Array[Dictionary]:
 		var action := objective.action
 		var text := tr(objective.text)
 		var quest := _objective_commission(objective) if not done else null
-		var ready := quest != null and quest.is_state(Quest.QuestState.COMPLETE)
-		if ready:
+		var ready_to_collect := quest != null and quest.is_state(Quest.QuestState.COMPLETE)
+		if ready_to_collect:
 			action = "board"
 			text = tr("STORY_COLLECT_COMMISSION_REPORT") % quest.get_display_name()
 		elif quest != null:
@@ -136,7 +140,7 @@ func objectives() -> Array[Dictionary]:
 		elif action == "story_draft" and draft_author().is_empty():
 			action = "board"
 			text = tr("STORY_HANDOVER_FIND_MENTOR_STEP")
-		rows.append({"text": text, "done": done, "action": action, "ready": ready, "index": index})
+		rows.append({"text": text, "done": done, "action": action, "ready": ready_to_collect, "index": index})
 	return rows
 
 func next_objective() -> Dictionary:
@@ -161,34 +165,58 @@ func has_action(action: String) -> bool:
 			return current.presentation == StoryChapterDefinition.Presentation.EXPEDITION
 		"story_draft":
 			return next_action() == action
+		"story_next_draft":
+			return current.presentation == StoryChapterDefinition.Presentation.EPILOGUE and story.continue_mentoring \
+				and not handover.is_empty() and active_draft() == null and _draft_mentor() != null
 	return false
 
-func perform_action(action: String) -> void:
+func perform_action(action: String, source: Control = null) -> void:
 	if not has_action(action): return
 	var manager := Manager.instance
 	match action:
 		"story_incident":
 			var regional := manager.regional
-			if regional.active_incident != null or regional.try_start_incident(true):
-				regional.open_request("local_incident")
+			if regional.active_incident != null:
+				regional.open_request("local_incident", source)
 				return
-			if _open_site("water_source", WATER_JOBS): return
-			if _open_site("mines", REPAIR_JOBS): return
-			manager.regional.commission_requested.emit(null, [], true)
+			for incident: IncidentDefinition in regional.catalog.incidents:
+				if incident != null and meets_all(incident.story_requirements) and _open_site(incident.site_kind, incident.maintenance_types(), source): return
+			manager.regional.open_scouting(source)
 		"story_ruins":
-			if not _open_site("ancient_ruins", RUINS_JOBS): manager.regional.commission_requested.emit(null, [], true)
+			if not _open_site("ancient_ruins", RUINS_JOBS, source): manager.regional.open_scouting(source)
 		"story_mine":
-			if not _open_site("mines", MINE_JOBS): manager.regional.commission_requested.emit(null, [], true)
+			if not _open_site("mines", MINE_JOBS, source): manager.regional.open_scouting(source)
 		"story_woods":
-			if not _open_site("forest", WOODS_JOBS): manager.regional.commission_requested.emit(null, [], true)
-		"story_draft":
-			draft_requested.emit(_draft_mentor())
+			if not _open_site("forest", WOODS_JOBS, source): manager.regional.open_scouting(source)
+		"story_draft", "story_next_draft":
+			draft_requested.emit(_draft_mentor(), source)
+
+func active_draft() -> Quest:
+	for quest: Quest in Manager.instance.quests.get_commissions():
+		if not quest.context.has(Quest.DRAFT_AUTHOR) or quest.context.get("reward_claimed", false): continue
+		if not quest.is_state(Quest.QuestState.CANCELLED) and not quest.is_state(Quest.QuestState.FAILED): return quest
+	return null
+
+func mentor_for_visit() -> NPC:
+	if story == null or not story.show_mentors or not Manager.instance.regional.chapter_complete: return null
+	var draft := active_draft()
+	if draft != null:
+		return _find_guild_member(str(draft.context.get(Quest.DRAFT_AUTHOR_ID, "")), str(draft.context[Quest.DRAFT_AUTHOR]))
+	if has_action("story_draft") or has_action("story_next_draft"): return _draft_mentor()
+	return null
+
+func draft_brief(author: String) -> String:
+	return tr("STORY_DRAFT_BRIEF") % author
 
 func draft_author() -> String:
 	var mentor := _draft_mentor()
 	return mentor.get_display_name() if mentor != null else ""
 
 func _draft_mentor() -> NPC:
+	if not handover.is_empty():
+		var latest: Dictionary = handover.get("latest", handover)
+		var successor := _find_guild_member(str(latest.get("lead_id", "")), str(latest.lead))
+		if successor != null: return successor
 	var timber_id := chronicle.timber_lead_id
 	var timber_milestones := chronicle.get_milestones(timber_id)
 	if timber_milestones.has("after_timber") or timber_milestones.has("promotion") or timber_milestones.has("expedition"):
@@ -197,12 +225,12 @@ func _draft_mentor() -> NPC:
 	var expedition_lead := _find_guild_member(str(expedition.get("lead_id", "")), str(expedition.get("lead", "")))
 	if expedition_lead != null: return expedition_lead
 	var repair_crew: Array = resilience.get("crew", [])
-	for name: String in repair_crew:
-		var repairer := _find_guild_member("", name)
+	for member_name: String in repair_crew:
+		var repairer := _find_guild_member("", member_name)
 		if repairer != null: return repairer
 	for state: CommunityProjectState in Manager.instance.regional.projects.values():
-		for name: String in state.fieldwork_crew.split(", ", false):
-			var worker := _find_guild_member("", name)
+		for member_name: String in state.fieldwork_crew.split(", ", false):
+			var worker := _find_guild_member("", member_name)
 			if worker != null: return worker
 	var legacy_mentor := _find_guild_member("", legacy_author)
 	if legacy_mentor != null: return legacy_mentor
@@ -212,14 +240,14 @@ func _draft_mentor() -> NPC:
 		if veteran != null: return veteran
 	return null
 
-func _find_guild_member(id: String, name := "") -> NPC:
-	if id.is_empty() and name.is_empty(): return null
+func _find_guild_member(id: String, member_name := "") -> NPC:
+	if id.is_empty() and member_name.is_empty(): return null
 	for faction: FactionState in Manager.instance.hub.factions.values():
 		for npc: NPC in faction.members:
 			if not is_instance_valid(npc) or npc.is_queued_for_deletion(): continue
 			if not id.is_empty():
 				if npc.career_id == id: return npc
-			elif npc.get_display_name() == name:
+			elif npc.get_display_name() == member_name:
 				return npc
 	return null
 
@@ -262,6 +290,11 @@ func get_record() -> String:
 		entries.append(tr("STORY_RECORD_%s" % str(expedition.route).to_upper()) % [_crew_label(expedition), tr(str(expedition.site))])
 	if not handover.is_empty():
 		entries.append(tr("STORY_RECORD_HANDOVER") % [handover.author, handover.lead, _crew_label(handover), tr(str(handover.site))])
+		if handover.has("latest"):
+			var latest: Dictionary = handover.latest
+			entries.append(tr("GUILD_LATEST_DRAFT") % [latest.author, latest.lead, tr(str(latest.site)), _crew_label(latest)])
+	entries.append_array(Manager.instance.regional.follow_up_reports())
+	entries.append_array(Manager.instance.regional.prevention_reports())
 	return "\n\n".join(entries)
 
 func record_incident(title_key: String, commissioned: bool, crew: Array[String]) -> void:
@@ -291,7 +324,7 @@ func _has_repeat_delivery() -> bool:
 	return false
 
 func _objective_commission(objective: StoryObjective) -> Quest:
-	var pending: Quest
+	var pending: Quest = null
 	for quest: Quest in Manager.instance.quests.get_commissions():
 		if quest.is_state(Quest.QuestState.FAILED) or quest.is_state(Quest.QuestState.CANCELLED) or quest.context.get("reward_claimed", false): continue
 		if not _commission_matches_objective(quest, objective): continue
@@ -316,9 +349,11 @@ func _commission_matches_objective(quest: Quest, objective: StoryObjective) -> b
 	return false
 
 func _is_maintenance(quest: Quest, kind: String) -> bool:
-	return (kind == "mines" and REPAIR_JOBS.has(quest.quest_key)) or (kind == "water_source" and WATER_JOBS.has(quest.quest_key))
+	for incident: IncidentDefinition in Manager.instance.regional.catalog.incidents:
+		if incident != null and incident.site_kind == kind and incident.maintenance_types().has(quest.quest_key): return true
+	return false
 
-func _open_site(kind: String, preferred: Array[String]) -> bool:
+func _open_site(kind: String, preferred: Array[String], source: Control) -> bool:
 	var manager := Manager.instance
 	var grid := manager.transport.get_grid()
 	if grid == null: return false
@@ -332,6 +367,10 @@ func _open_site(kind: String, preferred: Array[String]) -> bool:
 		var available: Array[String] = []
 		var site_jobs := site.get_filtered_quest_types()
 		for job: String in preferred:
+			# Deep extract is legal at depth one, but only deeper hauls count here.
+			if site is Mineshaft:
+				if job == "deep_extract" and site.depth < Mineshaft.EXPEDITION_DEPTH: continue
+				if job == "deepen" and site.depth >= Mineshaft.EXPEDITION_DEPTH: continue
 			if site_jobs.has(job): available.append(job)
 		if available.is_empty(): continue
 		var priority := preferred.find(available[0])
@@ -340,18 +379,20 @@ func _open_site(kind: String, preferred: Array[String]) -> bool:
 		chosen_jobs = available
 		chosen_priority = priority
 	if chosen == null: return false
-	manager.regional.commission_requested.emit(chosen, chosen_jobs, false)
+	manager.regional.commission_requested.emit(chosen, chosen_jobs, false, source)
 	return true
 
 func _expedition_route(quest: Quest, kind: String) -> String:
 	if kind == "ancient_ruins" and RUINS_JOBS.has(quest.quest_key): return "ruins"
-	if kind == "mines" and quest.quest_key == "deep_extract": return "mine"
+	if kind == "mines" and quest.quest_key == "deep_extract":
+		var mine := quest.get_objective() as Mineshaft
+		if mine != null and mine.depth >= Mineshaft.EXPEDITION_DEPTH: return "mine"
 	if kind == "forest" and WOODS_JOBS.has(quest.quest_key): return "woods"
 	return ""
 
 func _on_quest_failed(quest: Quest, reason_key: String) -> void:
 	if not quest.uses_guild_roster(): return
-	if quest.context.has(Quest.DRAFT_AUTHOR): handover_setback = true
+	if quest.context.has(Quest.DRAFT_AUTHOR) and handover.is_empty(): handover_setback = true
 	var kind := DiscoveryRandomizer.get_kind(quest.get_objective())
 	if expedition.is_empty() and not _expedition_route(quest, kind).is_empty():
 		expedition_setback = {"reason": reason_key}
@@ -373,20 +414,24 @@ func _on_operation_completed(quest: Quest) -> void:
 	var author := str(quest.context.get(Quest.DRAFT_AUTHOR, ""))
 	var author_id := str(quest.context.get(Quest.DRAFT_AUTHOR_ID, ""))
 	var route := _expedition_route(quest, kind)
-	var campaign := Manager.instance.campaign
 	if route == "mine": success = success and quest.context.get("deep_mine_contract_succeeded", false)
-	if not author.is_empty() and handover.is_empty():
+	if not author.is_empty():
 		var same_person := lead_id == author_id if not author_id.is_empty() else lead == author
 		if success and not same_person:
-			handover = {"author": author, "lead": lead, "crew": crew, "site": site_key}
+			var first := handover.is_empty()
+			var record := {"author": author, "lead": lead, "lead_id": lead_id, "crew": crew, "site": site_key}
+			# Preserve the original ending and keep only the latest optional draft.
+			if first:
+				handover = record
+			else:
+				handover["latest"] = record
+				if not SaveGames.is_loading:
+					Manager.instance.hub.record_activity(tr("GUILD_LATEST_DRAFT") % [author, lead, tr(site_key), ", ".join(crew)])
 			var mentor := _find_guild_member(author_id, author)
 			if mentor != null: chronicle.record(mentor, "mentored", lead)
 			else: chronicle.record_existing(author_id, "mentored", lead)
 			if is_instance_valid(quest.primary_member): chronicle.record(quest.primary_member, "handover", author)
-			campaign.play_reaction(campaign.conversations.handover_returned, lead, {
-				"crew": ", ".join(crew), "mentor": author, "site": tr(site_key), "job": quest.get_display_name(),
-			})
-		else:
+		elif handover.is_empty():
 			handover_setback = true
 	if not route.is_empty() and expedition.is_empty():
 		if success:
@@ -394,9 +439,6 @@ func _on_operation_completed(quest: Quest) -> void:
 			for member: NPC in quest.party:
 				if is_instance_valid(member) and not member.is_queued_for_deletion():
 					chronicle.record(member, "expedition", tr(site_key))
-			campaign.play_reaction(campaign.conversations.expedition_returned, lead, {
-				"crew": ", ".join(crew), "site": tr(site_key), "job": quest.get_display_name(),
-			})
 		else:
 			expedition_setback = {"crew": crew}
 	if success:
@@ -407,6 +449,9 @@ func _on_operation_completed(quest: Quest) -> void:
 				if is_instance_valid(member) and not member.is_queued_for_deletion():
 					chronicle.record(member, "repair", tr(site_key))
 	queue_refresh()
+
+func has_completed_commission(quest_key: String, kind: String) -> bool:
+	return completed_commissions.has(_commission_key(quest_key, kind))
 
 func _commission_key(quest_key: String, kind: String) -> String:
 	return quest_key if kind.is_empty() else kind + "/" + quest_key
@@ -442,7 +487,7 @@ func _refresh() -> void:
 	if not manager.regional.chapter_complete: return
 	_grant_chapter_rewards()
 	var current := chapter()
-	var signature := str([current, objectives(), get_note(), get_record(), draft_author()])
+	var signature := str([current, objectives(), get_note(), get_record(), draft_author(), active_draft()])
 	if signature == _signature: return
 	var prior := _last_chapter
 	_signature = signature

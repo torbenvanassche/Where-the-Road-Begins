@@ -124,16 +124,12 @@ func refresh() -> void:
 		_completion_announced = true
 		_record_opening_entry("FORGE")
 		Manager.instance.regional.grant_progression_reward(chapter.forge_reward)
-		if conversations.forge_opened != null:
-			var details: Dictionary[String, String] = {"coins": str(chapter.forge_reward.coins if chapter.forge_reward != null else 0)}
-			var message := conversations.forge_opened.render("", details)
-			if not message.is_empty(): Manager.instance.hub.record_activity(message)
-			play_reaction(conversations.forge_opened, "", details)
 	if stage == Stage.COMPLETE and not _chapter_completion_announced:
 		_record_opening_entry("COMPLETE")
 		_chapter_completion_announced = true
 		_opening_surveyors.clear()
 		Manager.instance.regional.chapter_complete = true
+		Manager.instance.regional.queue_refresh()
 		var reward := chapter.completion_reward
 		Manager.instance.regional.grant_progression_reward(reward)
 		var message := tr("CAMPAIGN_OPENING_COMPLETE_NOTICE") % [reward.coins if reward != null else 0, reward.prestige if reward != null else 0]
@@ -172,7 +168,6 @@ func _record_timber_crew(quest: Quest) -> void:
 	var speaker := lead.get_display_name()
 	Manager.instance.continuing.chronicle.record_timber(lead)
 	_record_opening_entry("TIMBER_OBSERVATION", speaker)
-	play_reaction(conversations.timber_collected, speaker, {"crew": ", ".join(quest.get_crew_names())})
 
 func play_reaction(line: StoryLine, participant: String, details: Dictionary[String, String] = {}) -> void:
 	if line == null or SaveGames.is_loading or Manager.instance.toast == null: return
@@ -217,9 +212,6 @@ func get_opening_record() -> String:
 	for entry: String in _opening_record:
 		var crew: String = _opening_record[entry]
 		if entry == "TIMBER_OBSERVATION":
-			if conversations.timber_collected != null:
-				var observation := conversations.timber_collected.render(crew, {"crew": _opening_record.get("TIMBER", crew)})
-				if not observation.is_empty(): lines.append(observation)
 			continue
 		var key := "OPENING_RECORD_" + entry
 		lines.append(tr(key) if crew.is_empty() else tr(key + "_CREW") % crew)
@@ -621,7 +613,9 @@ func get_guidance() -> String:
 		return tr("CAMPAIGN_TIMBER_GUIDANCE_%s" % Stage.keys()[stage])
 	if stage == Stage.IMPROVE_VILLAGE: return tr("CAMPAIGN_OPENING_PROJECT_GUIDANCE")
 	if stage == Stage.OPENING_REQUIREMENTS: return ""
-	if stage == Stage.COMPLETE: return tr("NETWORK_GUIDANCE")
+	if stage == Stage.COMPLETE:
+		var current := Manager.instance.continuing.chapter()
+		return tr(current.guidance) if current != null else ""
 	if not is_forge_chapter():
 		if requirements_loaded(): return tr("CAMPAIGN_TRADE_GUIDANCE_DELIVERING")
 		var order := _opening_trade_order()
@@ -707,9 +701,9 @@ func can_perform_action(action: String) -> bool:
 	if action == "place_forge": return Manager.instance.hub.stockpile.has_all(FORGE.build_cost)
 	return action in ["stockpile", "commissions"] or HexBase.is_location_mapped(get_destination(action))
 
-func perform_action(action: String, dismiss_window_on_mark := true) -> void:
+func perform_action(action: String, dismiss_window_on_mark := true, source: Control = null) -> void:
 	if action.begins_with("story_"):
-		if can_perform_action(action): Manager.instance.continuing.perform_action(action)
+		if can_perform_action(action): Manager.instance.continuing.perform_action(action, source)
 		return
 	if action == "forge_aid":
 		if can_perform_action(action):
@@ -719,7 +713,7 @@ func perform_action(action: String, dismiss_window_on_mark := true) -> void:
 		WorldPlacement.begin(FORGE, Manager.instance.hub.stockpile)
 		return
 	if action == "requests":
-		Manager.instance.regional.open_request(Manager.instance.regional.get_next_project_id())
+		Manager.instance.regional.open_request(Manager.instance.regional.get_next_project_id(), source)
 		return
 	if action == "shipments":
 		Manager.instance.transport.open_window(get_trade_coord())

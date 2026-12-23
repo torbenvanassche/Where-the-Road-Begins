@@ -14,11 +14,13 @@ depend on a specific journal tab or a particular window being open.
 | Trade orders | `TransportManager` | `resources/shipments/trade_catalog.tres` and individual shipment requests |
 | World generation | `HexGrid`, `MainGrid`, `StarterLayoutPlan`, `GenerationBudget` | Versioned terrain constraints, budgeted searches and finite world/pacing settings; see `WORLD_GENERATION.md` |
 | NPC work | `QuestManager`, `QuestPostingService`, `OperationManager` | Quest profiles, supplies, outcomes, role requirements |
+| Guild personalities | `NpcInfo`, `AdventurerTraitDefinition` | `resources/npc_info/` and `resources/npc_traits/` |
+| Village activity | `VillageLifeRules`, `VillageActivity` | `resources/village_life/default.tres` and its activities |
 | World sites | `QuestObjective` subclasses | State-specific behaviours and occupation rules |
 | Deliveries | `DeliveryQuest`, `DeliveryDefinition`, `DeliveryOutcome` | Reusable lifecycle; carrier movement stays separate |
 | Settlement requests | `RegionalProgression`, `RegionalCatalog` | Typed project/discovery/incident resources |
 | Blueprint placement | `WorldPlacement`, `StructurePlacementPreview` | Context-menu placement, shared drag preview, cancellation without consuming inventory |
-| Crafting | `CraftingManager`, `CraftingJob`, `ItemInfo` | Per-item recipes/durations, one reserved job |
+| Crafting | `CraftingManager`, `CraftingJob`, `ItemInfo` | Per-item recipes and durations, up to eight reserved orders including the active batch |
 | Saves | `GameSnapshot`, `SaveCodec` | Explicit persisted fields and typed receiving properties |
 
 Do not pay rewards in UI handlers. Managers own once-only completion guards,
@@ -71,6 +73,47 @@ saves without `generation_version` use version 1; new worlds use version 2.
   supports `{rank}` and `{job}`. The forge reaction uses `{coins}`.
   Expedition and handover support `{crew}`, `{site}`, and `{job}`.
   Handover also supports `{mentor}`.
+- In `resources/campaign/continuing_story.tres`, the Mentorship group controls
+  suggested Draft Jobs, Show Mentors for board and gate visits, and Continue
+  Mentoring for optional drafts after the ending. The journal works independently
+  of visits. The original handover and latest optional draft are saved separately.
+- In `story_conversations.tres`, edit Mentor at Board and Successor at Board
+  for the draft introduction. Mentor at Gate supports `{crew}` and `{job}`.
+  Next Crew Returned supports the same placeholders as the handover.
+
+## Edit adventurer personalities
+
+1. Open a profession under `resources/npc_info/`. Traits are shared by all
+   recruits of this profession. Personality Options adds one individual trait
+   chosen from the recruit's name. A blank pool leaves the fixed traits alone.
+   The hire price uses the fixed trait count. The save keeps the actual trait
+   resources, so keep their paths stable.
+2. Duplicate a resource under `resources/npc_traits/`. Set its ID, name and
+   description keys, and an optional Village Remark. The recruit tooltip and
+   profile explain the trait. The offer tooltip previews the likely crew.
+3. Job, risk and pay modifiers can change minimum pay. Assignment Preferences
+   only rank volunteers who already accept. Prepared work has support or
+   a preparation item. Village work comes from arranging a matching request.
+   Challenging work has uncertain or dangerous effective risk. Novice Support
+   checks the lead's rank against the supporting adventurer's trait.
+
+## Add a village routine
+
+1. Duplicate `resources/village_life/board.tres` for one visitor or
+   `practice.tres` for a pair. Set a registered Service such as `Tavern`, or
+   use Project ID to visit a completed project. A constructed project uses
+   its placed building. Other improvements use their configured position.
+2. Set the hours, Story Requirements, walking speed, standing distance and
+   stay. Equal start and end hours allow visits all day. Teach Novice requires
+   a partner with less rank experience. Requires Prior Work checks the speaker.
+3. Set Weight and Favoured Traits. Matching any favoured trait applies the
+   affinity multiplier once. The greeting accepts `{speaker}` and `{partner}`.
+   Solo visitors can give a personal remark instead. Put all text keys in
+   `translations/translations.csv`.
+4. Append the activity to `resources/village_life/default.tres`. Tune the
+   visitor cap, delays, breaks and remark chance here. Zero visitors disables
+   these routines. They start after the guided posting, yield to real jobs and
+   mentor visits, and resume from home after loading. Practice grants no XP.
 
 ## Add a trade order
 
@@ -98,13 +141,43 @@ saves without `generation_version` use version 1; new worlds use version 2.
    overlapping discounts; matching item bonuses add together.
 4. Add Story Requirements for milestones the player must reach first. Assign a
    Completion Reward for coins, prestige, journal progress, or recipe unlocks.
-   For an incident resource, use Repair Reward and Funded Reward for its two
-   resolution paths. An Incident Resolved objective refers to the incident by ID.
+   For an incident resource, set Repair Reward, Funded Reward and Prevention
+   Reward independently. All three paths satisfy Incident Resolved by ID.
 5. Set the visual, position and scale of a completed improvement. Add compact
    `CommunityBenefit` entries describing any permanent effects.
 6. Append the resource to `resources/regional/catalog.tres`. Register new item
    resources with the game-content catalog. Existing saves initialize missing
    project states; never rename shipped IDs without a migration.
+
+For an optional return request, duplicate `resources/regional/projects/roadside_water.tres`.
+Set Follow Up To to the previous project in the catalog. Only work completed
+after the prerequisites are met qualifies. Invite Previous Lead gives the
+original lead priority when arranging work through the request, provided
+they accept and can assemble the crew. Request text and Resident Reply can use
+`{previous_crew}` and `{crew}`. Only original improvements count toward the opening.
+
+## Tune preventive work
+
+- Open `resources/regional/catalog.tres` for Incident Timing and Mine Safety.
+  The interval starts after the first project and the configured number of
+  commissions. A saved countdown resumes where it left off.
+- In `resources/regional/incidents/`, set Prevention Types to quest keys the
+  journal should suggest before Repair Types. An eligible protected site stops
+  the incident without using a charge. Otherwise the guild needs Stewardship
+  Required plus Extra Stewardship Per Hazard for each point of regional hazard.
+  Set Stewardship Required to zero to disable the regional check.
+- Give Protected Reply and Stewardship Reply separate `StoryLine` resources.
+  Use `{crew}` in Protected Reply for the people who installed the protection.
+  Set Prevention Reward for the one-time benefit.
+- In `resources/quest_profiles/`, set Protection Uses on water maintenance,
+  intake protection, mine bracing or reinforcement. Each draw or extraction
+  spends one use. Set Stewardship Change and Regional Hazard Change per job.
+- For a safer approach, match Marks Route on a successful commission to Follows
+  Route on another profile. The first crew gets credit. Route Note Key takes
+  `{crew}`. Route Hint Key and Route Report take `{trailblazers}` for that
+  original crew. The report can also name the current `{speaker}` and `{crew}`.
+  Route Danger Multiplier scales the weight of dangerous outcomes. The woodland
+  route uses 0.65 for ruins delves. Add text keys to `translations/translations.csv`.
 
 ## Add a commission or delivery
 
@@ -122,6 +195,17 @@ saves without `generation_version` use version 1; new worlds use version 2.
 - Service windows inherit `tools/custom_window/base_window.tscn`. Use its content,
   header-actions and footer extension points. Pause/settings remain full-screen
   overlays. Inherit frame/theme settings instead of copying nine-patch overrides.
+- Use `SceneManager.add_companion(info, source)` for a window opened by another
+  page. Pass the page itself so switching away closes its popout. Pass the
+  containing window when the popout must survive a tab change, as equipment
+  does between People and Stockpile. A null source opens a standalone screen.
+  Configure the returned instance before emitting `on_enter`. Check for a null
+  result if the page could close while the scene loads.
+- For a child window authored inside a scene, call `attach_to` before showing
+  it. Set Companion Gap, minimum width and preferred width in the Inspector.
+  Linked windows match the main window's height and drag as a group. Keep
+  long content in a scroll container and primary actions outside it. Item
+  actions use `ContextMenu.popup_beside` with the invoking slot.
 - `themes/game_theme.tres` and `GameUI` own the visual language. Use existing
   heading/muted/tab/action variations and shared separators.
 - `ItemPreview.create` builds readonly item slots for mine commissions, request
@@ -158,8 +242,8 @@ blacksmith. Toast supports formatted text, item icons and grouped reward summari
 - QuestOfferPreview calculates offer feedback without assigning people or spending resources.
 - GameplayNavigation translates gameplay request signals into windows; RegionalProgression does not cast concrete UI controls.
 - ProjectProgress supplies consistent request stages.
-- ContinuingCampaign owns the follow-on trade-network milestone and once-only grant.
-- TradeDemand owns recurring partner orders and standing-based payouts.
+- ContinuingCampaign tracks chapter objectives, credited crews, the handover and once-only chapter rewards.
+- TradeCatalog defines the orders. TradeDemand calculates rotation and standing bonuses. VillageTradeRecord keeps the agreed payment for the completed order.
 - KnownTradeRoutes caches the revealed walking graph using navigation revisions and exploration invalidation.
 - HexQueries owns terrain lookup and traversal queries; AdventurerModifiers combines equipment and injury effects.
 - RefreshGate coalesces dirty UI updates and retains them while cached views are hidden.

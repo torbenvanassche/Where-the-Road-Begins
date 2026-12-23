@@ -27,6 +27,9 @@
 [ext_resource type="PackedScene" uid="uid://rw8d36yv38k" path="res://scenes/ui/components/toast_notification.tscn" id="64_toast_notification"]
 [ext_resource type="Resource" path="res://resources/catalogs/default_game_content.tres" id="70_game_catalog"]
 [ext_resource type="Script" path="res://scripts/helpers/settlement_campaign.gd" id="71_campaign"]
+[ext_resource type="PackedScene" path="res://scenes/campaign/mentor_visit.tscn" id="mentor"]
+[ext_resource type="Script" path="res://scripts/gameplay/village_life.gd" id="village_life"]
+[ext_resource type="Resource" path="res://resources/village_life/default.tres" id="visits"]
 [ext_resource type="Script" path="res://scripts/transport/transport_manager.gd" id="79_transport"]
 [ext_resource type="Script" path="res://scripts/crafting/crafting_manager.gd" id="81_crafting"]
 [ext_resource type="Script" path="res://scripts/regional/regional_progression.gd" id="82_regional"]
@@ -98,6 +101,13 @@ entries = Array[Resource]([ExtResource("77_opening"), ExtResource("80_trade"), E
 
 [node name="settlement_campaign" type="Node" parent="game_manager"]
 script = ExtResource("71_campaign")
+
+[node name="MentorVisit" parent="game_manager/settlement_campaign" instance=ExtResource("mentor")]
+
+[node name="VillageLife" type="Node3D" parent="game_manager/settlement_campaign"]
+process_mode = 1
+script = ExtResource("village_life")
+rules = ExtResource("visits")
 
 [node name="transport_manager" type="Node" parent="game_manager"]
 script = ExtResource("79_transport")

@@ -74,6 +74,7 @@ var forced_interaction: Interaction;
 var scout_only := false
 var story_draft_author := ""
 var story_draft_author_id := ""
+var _village_request: CommunityProjectDefinition
 var _selected_support_ids: Array[String] = []
 var _support_selection_context := ""
 var _minimum_rank_available := false
@@ -131,22 +132,23 @@ func clear_forced_data() -> void:
 	forced_interaction = null
 	scout_only = false
 	story_draft_author = ""
+	story_draft_author_id = ""
+	_village_request = null
 	_apply_mode_visibility()
 
 func setup_scouting_request() -> void:
-	forced_interaction = null
+	clear_forced_data()
 	scout_only = true
-	story_draft_author = ""
 	_apply_mode_visibility()
 	if is_inside_tree():
 		_reset_ui()
 		_connect_finish_button()
 		_apply_scouting_request()
 
-func force_data(interaction: Interaction) -> void:
+func force_data(interaction: Interaction, project: CommunityProjectDefinition = null) -> void:
+	clear_forced_data()
 	forced_interaction = interaction
-	scout_only = false
-	story_draft_author = ""
+	_village_request = project
 	if is_inside_tree():
 		_reset_ui()
 		_connect_finish_button()
@@ -432,7 +434,7 @@ func _apply_scouting_request() -> void:
 func on_enter() -> void:
 	_reset_ui()
 	draft_brief.visible = not story_draft_author.is_empty()
-	if draft_brief.visible: draft_brief.text = tr("STORY_DRAFT_BRIEF") % story_draft_author
+	if draft_brief.visible: draft_brief.text = Manager.instance.continuing.draft_brief(story_draft_author)
 	$MarginContainer/Scroll.scroll_vertical = 0
 	_connect_finish_button()
 	_connect_player_currency_signal()
@@ -464,7 +466,7 @@ func on_enter() -> void:
 		_on_location_selected(-1);
 
 func _apply_story_draft_default(selector: QuestTargetSelector) -> bool:
-	var suitable_work: Array[String] = ["harvest", "forage", "fill", "draw_careful"]
+	var suitable_work := Manager.instance.continuing.story.draft_jobs
 	for index in quest_location.item_count:
 		var location := quest_location.get_item_metadata(index) as HexBase
 		var jobs := selector.get_postable_types(location)
@@ -473,7 +475,9 @@ func _apply_story_draft_default(selector: QuestTargetSelector) -> bool:
 			quest_location.select(index)
 			_on_location_selected(index)
 			select_commission_type(job)
-			if _current_offer != null and _current_offer.minimum_crew_offer > 0:
+			if _current_offer == null or (not _current_offer.has_crew and _current_offer.minimum_crew_offer < 0):
+				continue
+			if _current_offer.minimum_crew_offer > 0:
 				reward_offer_spin_box.value = _current_offer.minimum_crew_offer
 			return true
 	return false
@@ -926,6 +930,13 @@ func _create_selected_quest_preview() -> Quest:
 
 func _commission_context(location: HexBase, job: String) -> Dictionary[String, Variant]:
 	var context: Dictionary[String, Variant] = {}
+	if _village_request != null and _village_request.commission_types.has(job):
+		context[Quest.VILLAGE_REQUEST] = _village_request.id
+	if context.has(Quest.VILLAGE_REQUEST) and _village_request.follow_up_to != null and _village_request.invite_previous_lead:
+		var regional := Manager.instance.regional
+		var original := regional.projects.get(_village_request.follow_up_to.id) as CommunityProjectState
+		if original != null and not original.fieldwork_lead_id.is_empty() and not regional.projects[_village_request.id].fieldwork_done:
+			context[Quest.VILLAGE_LEAD_ID] = original.fieldwork_lead_id
 	if not story_draft_author.is_empty():
 		context[Quest.DRAFT_AUTHOR] = story_draft_author
 		context[Quest.DRAFT_AUTHOR_ID] = story_draft_author_id
