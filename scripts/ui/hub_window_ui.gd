@@ -60,6 +60,9 @@ func _register_tab_button(button: Button, tab_id: String) -> void:
 func _show_tab(tab_id: String) -> void:
 	if not _pages.has(tab_id):
 		tab_id = "projects"
+	if tab_id != active_tab and tab_id not in ["people", "inventory"]:
+		var journal := DraggableControl.containing_window(self)
+		if journal != null: journal.dismiss_companion()
 	active_tab = tab_id
 	for key: String in _pages:
 		_pages[key].visible = key == active_tab

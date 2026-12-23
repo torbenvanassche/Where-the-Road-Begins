@@ -135,7 +135,8 @@ func _open_commission(commission: Quest) -> void:
 
 func _show_commission(info: SceneInfo, commission: Quest) -> void:
 	if not is_visible_in_tree() or not Manager.instance.quests.get_commissions().has(commission): return
-	var window := SceneManager.add(info, false)
+	var window := SceneManager.add_companion(info, self)
+	if window == null: return
 	var board_window := window.node as DraggableControl
 	window.on_enter.emit()
 	var board := board_window.content as QuestListUI

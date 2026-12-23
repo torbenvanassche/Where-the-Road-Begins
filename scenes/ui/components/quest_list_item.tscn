@@ -66,20 +66,32 @@ theme_type_variation = &"PrimaryButton"
 text = "QUEST_COMMISSION_COLLECT"
 
 [node name="Details" type="Button" parent="Margin/Columns/Actions"]
-custom_minimum_size = Vector2(64, 32)
+custom_minimum_size = Vector2(66, 32)
 layout_mode = 2
 theme_type_variation = &"SmallButton"
 toggle_mode = true
 text = "QUEST_COMMISSION_DETAILS"
 
-[node name="DetailsPanel" type="PanelContainer" parent="."]
+[node name="DetailsPanel" type="MarginContainer" parent="."]
 visible = false
 layout_mode = 2
-theme_type_variation = &"CardPanel"
+size_flags_horizontal = 3
 
 [node name="Content" type="VBoxContainer" parent="DetailsPanel"]
 layout_mode = 2
 theme_override_constants/separation = 8
+
+[node name="Target" type="Label" parent="DetailsPanel/Content"]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+autowrap_mode = 3
+
+[node name="Status" type="Label" parent="DetailsPanel/Content"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Rule" type="HSeparator" parent="DetailsPanel/Content"]
+layout_mode = 2
 
 [node name="Summary" type="Label" parent="DetailsPanel/Content"]
 layout_mode = 2
@@ -120,11 +132,13 @@ layout_mode = 2
 theme_type_variation = &"MutedLabel"
 autowrap_mode = 3
 
-[node name="PayControls" type="HFlowContainer" parent="DetailsPanel/Content"]
+[node name="PayControls" type="VBoxContainer" parent="DetailsPanel/Content"]
 visible = false
 layout_mode = 2
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 4
+theme_override_constants/separation = 8
+
+[node name="Rule" type="HSeparator" parent="DetailsPanel/Content/PayControls"]
+layout_mode = 2
 
 [node name="Offer" type="HBoxContainer" parent="DetailsPanel/Content/PayControls"]
 layout_mode = 2
@@ -132,6 +146,8 @@ theme_override_constants/separation = 6
 
 [node name="Label" type="Label" parent="DetailsPanel/Content/PayControls/Offer"]
 layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
 text = "COMMISSION_PAY_TOTAL"
 
 [node name="Total" type="SpinBox" parent="DetailsPanel/Content/PayControls/Offer"]
@@ -140,12 +156,19 @@ layout_mode = 2
 step = 1.0
 rounded = true
 
-[node name="Cost" type="Label" parent="DetailsPanel/Content/PayControls"]
+[node name="Adjustment" type="HBoxContainer" parent="DetailsPanel/Content/PayControls"]
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Cost" type="Label" parent="DetailsPanel/Content/PayControls/Adjustment"]
+layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 4
+autowrap_mode = 3
 theme_type_variation = &"MutedLabel"
 
-[node name="RaisePay" type="Button" parent="DetailsPanel/Content/PayControls"]
+[node name="RaisePay" type="Button" parent="DetailsPanel/Content/PayControls/Adjustment"]
+custom_minimum_size = Vector2(100, 34)
 layout_mode = 2
 size_flags_vertical = 4
 disabled = true

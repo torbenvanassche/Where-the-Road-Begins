@@ -154,4 +154,4 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 		var menu := ContextMenu.new([ContextMenuItem.new("PLACEMENT_PLACE", func() -> void: WorldPlacement.begin(placeable, _get_player_inventory(), contentSlot))])
 		add_child(menu)
-		menu.open(get_global_mouse_position())
+		menu.open_beside(self)

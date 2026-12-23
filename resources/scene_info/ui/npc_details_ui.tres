@@ -8,6 +8,6 @@ script = ExtResource("1_scene_info")
 id = "npc_details_ui"
 packed_scene = ExtResource("2_scene")
 type = 2
-allow_multiple_instances = true
+is_unique = true
 transient = true
 metadata/_custom_type_script = "uid://6t4u66o5q6po"

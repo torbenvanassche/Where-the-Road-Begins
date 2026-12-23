@@ -1,10 +1,6 @@
 class_name QuestListUI extends Control
 
 const REQUEST_ROW := preload("res://scenes/ui/components/village_request_notice.tscn")
-const BOARD_WIDTH := 740.0
-const WIDE_BOARD_WIDTH := 1024.0
-const DETAILS_PANE_WIDTH := 320.0
-const WIDE_VIEWPORT_MIN_WIDTH := 900.0
 
 @export var quest_item_ui: PackedScene
 
@@ -12,7 +8,6 @@ const WIDE_VIEWPORT_MIN_WIDTH := 900.0
 @onready var scout_quest_button: Button = $Layout/Actions/ScoutQuestButton
 @onready var auto_resolve_button: CheckBox = $Layout/Actions/AutoResolveButton
 @onready var repeat_button: Button = $Layout/Actions/RepeatLast
-@onready var board_body: BoxContainer = $Layout/BoardBody
 @onready var scroll: ScrollContainer = $Layout/BoardBody/Scroll
 @onready var request_table: VBoxContainer = $Layout/BoardBody/Scroll/Content/RequestTable
 @onready var request_list: VBoxContainer = request_table.get_node("Requests")
@@ -21,14 +16,9 @@ const WIDE_VIEWPORT_MIN_WIDTH := 900.0
 @onready var commission_list: VBoxContainer = commission_table.get_node("Rows")
 @onready var empty_label: Control = $Layout/BoardBody/Scroll/Content/EmptyState
 @onready var completed_button: Button = $Layout/BoardBody/Scroll/Content/Completed
-@onready var details_pane: VBoxContainer = $Layout/BoardBody/DetailsPane
-@onready var details_scroll: ScrollContainer = $Layout/BoardBody/DetailsPane/Scroll
-@onready var details_content: VBoxContainer = $Layout/BoardBody/DetailsPane/Scroll/Content
-@onready var details_title: Label = $Layout/BoardBody/DetailsPane/Header/Selection/Title
-@onready var details_target: Label = $Layout/BoardBody/DetailsPane/Header/Selection/Target
-@onready var details_close: Button = $Layout/BoardBody/DetailsPane/Header/Close
 @onready var back_button: Button = $Layout/Back
 @onready var request_footer: VBoxContainer = $Layout/RequestFooter
+@onready var details_window: CommissionDetailsWindow = %CommissionDetails
 
 var active_tab := "village"
 var selected_request := ""
@@ -53,8 +43,8 @@ func _ready() -> void:
 	request_details.actions.alignment = FlowContainer.ALIGNMENT_CENTER
 
 	scroll.resized.connect(_layout_empty_state)
-	get_viewport().size_changed.connect(_layout_commission_pane)
-	details_close.pressed.connect(_clear_commission_details.bind(true))
+	details_window.dismissed.connect(_clear_commission_details.bind(true))
+	visibility_changed.connect(_on_board_visibility_changed)
 	$Layout/Tabs/Village.pressed.connect(show_tab.bind("village"))
 	$Layout/Tabs/Guild.pressed.connect(show_tab.bind("guild"))
 	back_button.pressed.connect(show_board)
@@ -94,6 +84,10 @@ func _allow_quest_creation_allowed() -> void:
 func _layout_empty_state() -> void:
 	empty_label.get_node("Content").custom_minimum_size.x = minf(440.0, maxf(1.0, scroll.size.x - 32.0))
 
+func _on_board_visibility_changed() -> void:
+	if not is_visible_in_tree() and is_inside_tree():
+		_clear_commission_details()
+
 func _mount_board_window() -> void:
 	var parent_window: Node = get_parent()
 	while parent_window != null and not parent_window is DraggableControl:
@@ -102,18 +96,6 @@ func _mount_board_window() -> void:
 		_board_window = parent_window
 		back_button.reparent(parent_window.header_actions)
 		parent_window.header_actions.move_child(back_button, 0)
-	_layout_commission_pane()
-
-func _layout_commission_pane() -> void:
-	var wide := get_viewport_rect().size.x >= WIDE_VIEWPORT_MIN_WIDTH
-	board_body.vertical = not wide
-	scroll.size_flags_stretch_ratio = 1.0 if wide else 0.7
-	details_pane.size_flags_stretch_ratio = 1.0 if wide else 1.3
-	details_pane.custom_minimum_size.x = DETAILS_PANE_WIDTH if wide else 0.0
-	var width := WIDE_BOARD_WIDTH if wide and details_pane.visible else BOARD_WIDTH
-	if is_instance_valid(_board_window) and _board_window.preferred_window_size.x != width:
-		_board_window.preferred_window_size.x = width
-		_board_window.request_fit_to_content()
 
 func show_tab(id: String) -> void:
 	if id != "guild": _clear_commission_details()
@@ -149,7 +131,7 @@ func show_request(id: String) -> void:
 	var regional := Manager.instance.regional
 	if id == CommunityProjectsUI.INCIDENT_REQUEST:
 		if regional.active_incident == null: return
-	elif regional.get_definition(id) == null: return
+	elif regional.get_definition(id) == null or not regional.is_posted(regional.get_definition(id)): return
 	_clear_commission_details()
 	active_tab = "village"
 	selected_request = id
@@ -163,11 +145,8 @@ func show_commission(commission: Quest) -> void:
 	show_tab("guild")
 	var row: QuestListItemUI = _commission_rows.get(commission)
 	if row == null: return
-	_show_commission_details(commission, true)
-	if not is_visible_in_tree(): await visibility_changed
-	await get_tree().process_frame
+	await _show_commission_details(commission, true)
 	if _expanded_commission == commission and is_instance_valid(row) and row.is_visible_in_tree():
-		scroll.ensure_control_visible(row)
 		row.details_button.grab_focus()
 
 func _refresh_requests() -> void:
@@ -189,6 +168,7 @@ func _refresh_requests() -> void:
 			var author := regional.get_incident_requester()
 			_add_notice(CommunityProjectsUI.INCIDENT_REQUEST, incident.get_title(), author.resident_name, tr("QUEST_REQUEST_AVAILABLE"))
 	for definition: CommunityProjectDefinition in regional.catalog.projects:
+		if not regional.is_posted(definition): continue
 		var state := regional.projects[definition.id]
 		if state.completed: _completed_request_count += 1
 		else: available_count += 1
@@ -200,6 +180,7 @@ func _refresh_requests() -> void:
 			elif state.blueprint_issued: state_text = tr("COMMUNITY_PLACE_BLUEPRINT" if regional.get_project_buildable(definition.id) == null else "COMMUNITY_FIND_FOUNDATION")
 			elif regional.completion_block_reason(definition.id).is_empty(): state_text = tr("QUEST_REQUEST_READY")
 			elif state.fieldwork_done: state_text = tr("QUEST_REQUEST_DELIVER_MATERIALS")
+			elif definition.follow_up_to != null: state_text = tr("VILLAGE_RETURN_OPTIONAL")
 		_add_notice(definition.id, definition.get_title(), definition.resident_name, state_text)
 	$Layout/Tabs/Village.text = tr("QUEST_BOARD_VILLAGE_COUNT") % available_count
 	completed_button.text = tr("QUEST_REQUEST_COMPLETED_COUNT") % _completed_request_count
@@ -220,7 +201,7 @@ func _refresh_commissions() -> void:
 		var obsolete := _commission_rows[quest]
 		if _expanded_commission == quest:
 			var focus_owner := get_viewport().gui_get_focus_owner()
-			var restore_focus := focus_owner == null or details_pane.is_ancestor_of(focus_owner) or obsolete.is_ancestor_of(focus_owner)
+			var restore_focus := focus_owner == null or obsolete.is_ancestor_of(focus_owner) or details_window.is_ancestor_of(focus_owner)
 			_clear_commission_details()
 			if restore_focus and active_tab == "guild" and SceneManager.get_front_ui() == _board_window:
 				$Layout/Tabs/Guild.grab_focus()
@@ -250,13 +231,8 @@ func _show_commission_details(quest: Quest, expanded: bool) -> void:
 	if _expanded_commission != quest:
 		_clear_commission_details()
 		_expanded_commission = quest
-		details_title.text = QuestListItemUI.get_title(quest)
-		details_target.text = QuestListItemUI.get_target(quest)
-		row.details_panel.reparent(details_content, false)
-		details_pane.show()
-		row.set_expanded(true)
-		details_scroll.scroll_vertical = 0
-		_layout_commission_pane()
+		details_window.display(row)
+	if not is_visible_in_tree(): await visibility_changed
 	await get_tree().process_frame
 	if _expanded_commission == quest and is_instance_valid(row) and row.is_visible_in_tree():
 		scroll.ensure_control_visible(row)
@@ -268,14 +244,14 @@ func _clear_commission_details(restore_focus := false) -> void:
 		row.set_expanded(false)
 		row.details_panel.reparent(row, false)
 	_expanded_commission = null
-	details_pane.hide()
-	_layout_commission_pane()
+	details_window.hide()
 	if restore_focus and row != null and row.details_button.is_visible_in_tree():
 		row.details_button.grab_focus()
 
 func _update_page() -> void:
 	var village := active_tab == "village"
 	var detail := village and not selected_request.is_empty()
+	scroll.follow_focus = not village
 	$Layout/Tabs/Village.set_pressed_no_signal(village)
 	$Layout/Tabs/Guild.set_pressed_no_signal(not village)
 	$Layout/Tabs.visible = not detail
@@ -304,13 +280,15 @@ func can_open_creation_menu() -> bool:
 	return not window_instance || not SceneManager.is_visible(window_instance)
 	
 func _on_create_quest_window_loaded(window_info: SceneInfo) -> void:
-	window_instance = SceneManager.add(window_info, false);
+	window_instance = SceneManager.add_companion(window_info, $Layout/Actions)
+	if window_instance == null: return
 	var quest_creation: QuestCreationUI = (window_instance.node as DraggableControl).content as QuestCreationUI;
 	quest_creation.clear_forced_data()
 	window_instance.on_enter.emit();
 
 func _on_scout_quest_window_loaded(window_info: SceneInfo) -> void:
-	window_instance = SceneManager.add(window_info, false);
+	window_instance = SceneManager.add_companion(window_info, $Layout/Actions)
+	if window_instance == null: return
 	var quest_creation: QuestCreationUI = (window_instance.node as DraggableControl).content as QuestCreationUI;
 	quest_creation.setup_scouting_request()
 	window_instance.on_enter.emit();

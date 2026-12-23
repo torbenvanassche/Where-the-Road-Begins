@@ -10,7 +10,9 @@ signal details_requested(quest: Quest, expanded: bool)
 @onready var status_label: Label = $Margin/Columns/Status
 @onready var details_button: Button = $Margin/Columns/Actions/Details
 @onready var collect_button: Button = $Margin/Columns/Actions/CollectSlot/Collect
-@onready var details_panel: PanelContainer = $DetailsPanel
+@onready var details_panel: MarginContainer = $DetailsPanel
+@onready var detail_target: Label = $DetailsPanel/Content/Target
+@onready var detail_status: Label = $DetailsPanel/Content/Status
 @onready var summary_label: Label = $DetailsPanel/Content/Summary
 @onready var waiting_details: VBoxContainer = $DetailsPanel/Content/Waiting
 @onready var waiting_reason: Label = $DetailsPanel/Content/Waiting/Reason
@@ -18,10 +20,10 @@ signal details_requested(quest: Quest, expanded: bool)
 @onready var detail_crew: Label = $DetailsPanel/Content/Facts/Crew
 @onready var detail_payment: Label = $DetailsPanel/Content/Facts/Payment
 @onready var detail_risk: Label = $DetailsPanel/Content/Facts/Risk
-@onready var pay_controls: HFlowContainer = $DetailsPanel/Content/PayControls
+@onready var pay_controls: VBoxContainer = $DetailsPanel/Content/PayControls
 @onready var pay_total: SpinBox = $DetailsPanel/Content/PayControls/Offer/Total
-@onready var pay_cost: Label = $DetailsPanel/Content/PayControls/Cost
-@onready var raise_pay_button: Button = $DetailsPanel/Content/PayControls/RaisePay
+@onready var pay_cost: Label = $DetailsPanel/Content/PayControls/Adjustment/Cost
+@onready var raise_pay_button: Button = $DetailsPanel/Content/PayControls/Adjustment/RaisePay
 @onready var pay_feedback: Label = $DetailsPanel/Content/PayFeedback
 @onready var withdraw_button: Button = $DetailsPanel/Content/Withdraw
 
@@ -97,6 +99,7 @@ func refresh() -> void:
 
 func set_expanded(expanded: bool) -> void:
 	details_button.set_pressed_no_signal(expanded)
+	details_button.text = "QUEST_COMMISSION_HIDE_DETAILS" if expanded else "QUEST_COMMISSION_DETAILS"
 	details_panel.visible = expanded
 	if expanded:
 		_refresh_details()
@@ -105,6 +108,9 @@ func set_expanded(expanded: bool) -> void:
 		pay_feedback.hide()
 
 func _refresh_details() -> void:
+	detail_target.text = target_label.text
+	detail_status.text = status_label.text
+	detail_status.add_theme_color_override("font_color", status_label.get_theme_color("font_color"))
 	var complete := quest.is_state(Quest.QuestState.COMPLETE)
 	var profile := quest.get_profile()
 	summary_label.text = quest.outcome.get_summary() if complete and quest.outcome != null else ""
@@ -160,7 +166,7 @@ func _update_pay_cost(total: int) -> void:
 	elif over_budget:
 		pay_cost.text = tr("COMMISSION_PAY_NOT_ENOUGH")
 	else:
-		pay_cost.text = tr("COMMISSION_PAY_ADDITIONAL_COST") % increase
+		pay_cost.text = tr("COMMISSION_PAY_ADDITIONAL_COST_ONE") if increase == 1 else tr("COMMISSION_PAY_ADDITIONAL_COST") % increase
 	raise_pay_button.disabled = not pay_total.editable or increase == 0 or over_budget
 
 func _raise_pay() -> void:

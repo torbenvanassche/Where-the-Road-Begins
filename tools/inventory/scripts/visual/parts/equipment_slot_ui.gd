@@ -55,7 +55,7 @@ func controller_activate() -> bool:
 		if is_instance_valid(self) and is_visible_in_tree(): grab_focus()
 		menu.queue_free())
 	add_child(menu)
-	menu.popup(Rect2i(Vector2i(global_position), Vector2i(300, 0)))
+	ContextMenu.popup_beside(menu, self, 300)
 	menu.set_focused_item(1 if choices.size() > 1 else 0)
 	return true
 
