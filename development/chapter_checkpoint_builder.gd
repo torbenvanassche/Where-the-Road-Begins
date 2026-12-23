@@ -34,6 +34,8 @@ static func complete_project(id: String, checkpoint: Callable = Callable()) -> b
 	if not site.assign_required_supplies(quest, manager.hub.stockpile): return _finish(tree, paused, false)
 	manager.operations.register_quest(quest)
 	quest.set_state(Quest.QuestState.IN_PROGRESS)
+	# QuestObjective is abstract. The concrete sites await their fieldwork timers.
+	@warning_ignore("redundant_await")
 	await site.execute_quest(quest)
 	quest.set_state(Quest.QuestState.COMPLETE)
 	if not manager.regional.projects[id].fieldwork_done: return _finish(tree, paused, false)

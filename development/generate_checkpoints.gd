@@ -9,18 +9,20 @@ var _deadline := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var partner_only := OS.get_cmdline_user_args().has("--generate-trade-partner-checkpoint")
-	if not OS.get_cmdline_user_args().has("--generate-development-checkpoints") and not partner_only:
+	var args := OS.get_cmdline_user_args()
+	var partner_only := args.has("--generate-trade-partner-checkpoint")
+	var later_only := args.has("--generate-later-checkpoints")
+	if not args.has("--generate-development-checkpoints") and not partner_only and not later_only:
 		push_error("Pass -- --generate-development-checkpoints to rebuild bundled fixtures.")
 		get_tree().quit(1)
 		return
-	_deadline = Time.get_ticks_msec() + 180000
+	_deadline = Time.get_ticks_msec() + 300000
 	seed(WORLD_SEED)
 	get_tree().node_added.connect(func(node: Node) -> void:
 		if node is MainGrid: node.world_seed = WORLD_SEED
 	)
-	if partner_only:
-		_generate_partner_from_checkpoint.call_deferred()
+	if partner_only or later_only:
+		_generate_from_checkpoint.call_deferred(later_only)
 		return
 	_generate.call_deferred()
 
@@ -87,6 +89,7 @@ func _generate() -> void:
 	# Alternate branches retain their stable IDs for targeted tests and tools.
 	# Reloading the base avoids manually undoing project/reward state.
 	reparent(SaveGames)
+	if not await _generate_later_chapters(): return
 	if not await _load_base("blacksmith"): return
 	if not _reveal_village(): return
 	if not _write_fixture("village"): return
@@ -127,17 +130,129 @@ func _reveal_village() -> bool:
 	manager.transport.register_discovered_village(village.get_parent().cube_id)
 	return true
 
-func _generate_partner_from_checkpoint() -> void:
+func _generate_from_checkpoint(later_only: bool) -> void:
 	while not SaveGames.save_block_reason().is_empty(): await get_tree().process_frame
 	reparent(SaveGames)
-	if not SaveGames.load_development_checkpoint("village"): _fail("Village checkpoint unavailable"); return
-	var result: Array = await SaveGames.load_finished
-	if not result[0]: _fail("Village checkpoint failed to load"); return
-	grid = Manager.instance.transport.get_grid()
-	get_tree().paused = true
-	if await _generate_partner_checkpoint():
+	if later_only:
+		if not await _generate_later_chapters(): return
+		print("DEVELOPMENT CHECKPOINTS GENERATED: later chapters")
+	else:
+		if not await _load_base("village") or not await _generate_partner_checkpoint(): return
 		print("DEVELOPMENT CHECKPOINT GENERATED: trade_partner (older fixtures preserved)")
-		get_tree().quit()
+	get_tree().quit()
+
+func _generate_later_chapters() -> bool:
+	if not await _load_base("chapter_complete"): return false
+	var manager := Manager.instance
+	manager.player_instance.global_position = manager.active_settlement.spawn_position.global_position
+	manager.operations.set_auto_collect_commissions(false)
+	var partners := manager.transport.destinations()
+	if partners.is_empty(): _fail("No trade partner"); return false
+	var coord: Vector3i = partners[0].get_parent().cube_id
+	if not manager.transport.next_request(coord): _fail("No repeat order"); return false
+	manager.hub.deposit_items(manager.transport.get_request(coord).cargo)
+	if not await _complete_delivery(coord): return false
+	manager.hub.deposit_items({
+		preload("res://resources/item_info/work_supplies.tres"): 8,
+		preload("res://resources/item_info/field_kit.tres"): 3,
+	})
+	var spring := _prepare_site("water_source", "FRESH", "maintain")
+	if spring == null or not _write_stage("preventive_work", "network"): return false
+	var maintenance := await _return_crew(spring, "maintain")
+	if maintenance == null: return false
+	maintenance.parse_reward()
+	await get_tree().process_frame
+	if spring.protection_remaining() < 1: _fail("Spring is not protected"); return false
+	if not _write_stage("spring_protected", "expedition", 8.0): return false
+
+	var ruins := _prepare_site("ancient_ruins", "AVAILABLE", "survey")
+	if ruins == null or not _write_stage("expedition_ready", "expedition"): return false
+	var survey := await _return_crew(ruins, "survey")
+	if survey == null or not _write_stage("survey_report", "expedition"): return false
+	survey.parse_reward()
+	await get_tree().process_frame
+
+	var woods := _prepare_site("forest", "HEALTHY", "forage")
+	if woods == null or not _write_stage("mentor_ready", "handover"): return false
+	var author := manager.continuing.mentor_for_visit()
+	if author == null: _fail("Missing draft mentor"); return false
+	if await _return_crew(woods, "forage", author) == null: return false
+	if not _write_stage("handover_report", "handover"): return false
+
+	# Collect after a real reload so the saved draft carries the same credit as play.
+	if not await _load_base("handover_report"): return false
+	var draft := Manager.instance.continuing.active_draft()
+	if draft == null: _fail("Missing handover report"); return false
+	draft.parse_reward()
+	await get_tree().process_frame
+	if not _write_stage("epilogue", "epilogue"): return false
+
+	# Branch before maintenance, with enough completed work for a natural incident.
+	if not await _load_base("preventive_work"): return false
+	var forest := _prepare_site("forest", "HEALTHY", "forage")
+	if forest == null: return false
+	var forage := await _return_crew(forest, "forage")
+	if forage == null: return false
+	forage.parse_reward()
+	await get_tree().process_frame
+	var regional := Manager.instance.regional
+	if not regional.try_start_incident() or regional.active_incident == null:
+		_fail("No local incident started"); return false
+	return _write_stage("local_disruption", "network")
+
+func _write_stage(id: String, chapter_id: String, incident_delay := -1.0) -> bool:
+	var current := Manager.instance.continuing.chapter()
+	if current == null or current.id != chapter_id:
+		_fail("Expected chapter " + chapter_id + " for " + id)
+		return false
+	# Don't let time spent travelling in the generator interrupt a story beat.
+	var regional := Manager.instance.regional
+	if regional.active_incident == null:
+		regional.incident_remaining = incident_delay if incident_delay >= 0.0 else regional.catalog.incident_interval
+	return _write_fixture(id)
+
+func _prepare_site(kind: String, state: String, job: String) -> QuestObjective:
+	var manager := Manager.instance
+	var origin := manager.quests.get_active_quest_origin_hex(grid)
+	var nearest: QuestObjective = null
+	var distance := INF
+	for site: QuestObjective in manager.regional.discoveries.sites:
+		if not is_instance_valid(site) or DiscoveryRandomizer.get_kind(site) != kind: continue
+		var candidate := GridUtils.cube_distance(origin.cube_id, site.hex.cube_id)
+		if candidate < distance and manager.quests.is_quest_location_reachable(site.hex, grid):
+			nearest = site
+			distance = candidate
+	if nearest == null: _fail("No reachable " + kind); return null
+	for hex: HexBase in grid.pathfinder.get_hex_path(origin.cube_id, nearest.hex.cube_id):
+		hex.is_explored = true
+	manager.regional.discoveries.refresh(grid)
+	var spot := nearest.get_spot_progress()
+	if spot != null: spot.resolve_no_occupation(true)
+	if not nearest.apply_site_state(state) or not nearest.get_filtered_quest_types().has(job):
+		_fail("Site does not offer " + job); return null
+	return nearest
+
+## Let normal assignment, travel and site work run until the report can be collected.
+func _return_crew(site: QuestObjective, job: String, author: NPC = null) -> Quest:
+	var manager := Manager.instance
+	var context: Dictionary[String, Variant] = {}
+	if author != null:
+		context[Quest.DRAFT_AUTHOR] = author.get_display_name()
+		context[Quest.DRAFT_AUTHOR_ID] = manager.continuing.chronicle.identity(author)
+	var service := QuestPostingService.new(manager.quests, manager.hub, manager.player_instance)
+	var xp := site.get_profile(job).get_rank_experience_reward()
+	var result := service.post_quest(site.hex, job, 25, -1, xp, [], manager.hub.stockpile, context)
+	if not result.success: _fail(job + ": " + result.message_key); return null
+	var quest := result.quest
+	get_tree().paused = false
+	Engine.time_scale = 8
+	while not quest.is_state(Quest.QuestState.COMPLETE):
+		if quest.is_state(Quest.QuestState.FAILED) or quest.is_state(Quest.QuestState.CANCELLED):
+			_fail("Commission failed: " + job); return null
+		await get_tree().process_frame
+	Engine.time_scale = 1
+	get_tree().paused = true
+	return quest
 
 func _generate_partner_checkpoint(id: String = "trade_partner", capture_first_delivery := false) -> bool:
 	var manager := Manager.instance

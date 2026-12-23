@@ -6,9 +6,9 @@ separate in `user://saves`; saving after loading a fixture creates a personal br
 The bundled files are never overwritten by in-game saving. Development options are
 hidden in release builds.
 
-All thirteen fixtures use world seed **20261102** and the current generation version.
-Numbered entries follow the opening chapter; alternatives test a different order
-or active work.
+The checkpoints use world seed **20261102**. Numbered entries follow the story
+through the epilogue. Alternatives start at a decision, a report or a different
+order of play.
 
 | Checkpoint | State |
 | --- | --- |
@@ -20,6 +20,14 @@ or active work.
 | Ready for first shipment | Two improvements complete; village and walking route revealed. Player starts at the village entrance; dispatch remotely through Trade. |
 | Craft the partnership shipment | Repair delivery complete, horse returned and equipment request selected. Stores contain raw crafting materials. |
 | Opening chapter complete | Two improvements and both deliveries complete, grain unlocked, once-only chapter grant already paid. |
+| Preventive work | The repeat order is done. Maintain the fresh spring and collect the report to finish the network. |
+| Beyond the Old Road | Network grant paid and ruins mapped. Post a survey. |
+| The Next Name on the Board | Survey collected. Review the mentor's draft and choose work for another lead. |
+| Collect the handover report | The draft crew is home. Collect their report to see the ending. |
+| After the ending | The successor can offer another draft. Check that the journal keeps the original handover. |
+| Alt · Local disruption | Try funding the repair and commissioning it on separate loads. |
+| Alt · Protected spring | Leave the spring unused for eight seconds of unpaused play. Check the credited crew and prestige. |
+| Alt · Expedition report | Collect the survey immediately to start the handover chapter. |
 | Alt · Place the well | Water fieldwork complete, blueprint issued and construction supplies in stores. Test placement/cancellation. |
 | Alt · Build the well | Foundation placed; deliver materials to finish the water request. |
 | Alt · Village discovered early | Blacksmith open and neighbour revealed; no projects complete. |
@@ -28,9 +36,9 @@ or active work.
 
 Projects complete real fieldwork, spend coins/prestige and contribute supplies.
 The well uses crafted supplies and is placed/built through the construction APIs. Deliveries use real dispatch/return logic and equipment is crafted
-through the blacksmith UI. The active commission is posted normally and captured
-after its worker arrives. No other fixture contains active work, crafting or a
-delivery in transit.
+through the blacksmith UI. The later checkpoints use the normal dispatch, posting
+and collection systems. Auto-collect is off so you can inspect the crew and choose
+when to collect each report.
 
 Later checkpoints deliberately add working capital and supplies; these are testing
 scenarios, not balance benchmarks. Fresh arrival/foundation retain their opening
@@ -38,13 +46,20 @@ budgets. Older bundled checkpoints continue to exercise the supported save migra
 
 ## Regeneration
 
-Run the dedicated scene in a separate Godot process with:
+To rebuild only the later chapters from the existing opening chapter save, run
+the dedicated scene in an isolated project copy with its own import cache.
+
+```text
+godot --headless --path . res://development/generate_checkpoints.tscn -- --generate-later-checkpoints
+```
+
+To rebuild the complete set, use the following command.
 
 ```text
 godot --headless --path . res://development/generate_checkpoints.tscn -- --generate-development-checkpoints
 ```
 
-This rebuilds all thirteen JSON files in `development/checkpoints` using the current
+This rebuilds all JSON files in `development/checkpoints` using the current
 world generation and construction/upgrade APIs. It does not write personal saves.
 Use this after changes to the save schema, content paths, building scene paths,
 or world generation. Check the resulting file changes before retaining them.
