@@ -1,5 +1,7 @@
 class_name Mineshaft extends QuestObjective
 
+const EXPEDITION_DEPTH := 2
+
 enum MineState {
 	UNSURVEYED,
 	POOR_VEIN,
@@ -44,12 +46,17 @@ func interact() -> void:
 func can_interact() -> bool:
 	return has_visible_quest_activity() or (not _quest_running and not get_filtered_quest_types().is_empty())
 
+func protection_remaining() -> int:
+	return reinforced_uses
+
 func get_filtered_quest_types(active_state: int = state_machine.get_current_state_index()) -> Array[String]:
 	var filtered_types: Array[String] = super.get_filtered_quest_types(active_state)
 	if depth >= max_depth:
 		filtered_types.erase("deepen")
 		filtered_types.erase("reopen")
-	if reinforced_uses > 0: filtered_types.erase("brace")
+	if reinforced_uses > 0:
+		for profile: QuestProfile in quest_profiles:
+			if profile != null and profile.get_behaviour() == "brace": filtered_types.erase(profile.quest_key)
 	return filtered_types
 
 func get_required_supplies(quest_type_key: String) -> Dictionary[ItemInfo, int]:
@@ -103,27 +110,28 @@ func execute_quest(q: Quest) -> void:
 			_quest_running = false
 			return
 		_pending_reward = _roll_extract_reward(origin_state, _get_profile_int(profile, "reward_rolls", 1))
-		var next_state := _roll_post_extract_state(origin_state, profile, q.get_danger_weight_multiplier())
-		if q.quest_key == "deep_extract" and depth >= 2 and next_state != MineState.UNSTABLE:
+		var next_state := _roll_post_extract_state(origin_state, profile, q)
+		if q.quest_key == "deep_extract" and depth >= EXPEDITION_DEPTH and next_state != MineState.UNSTABLE:
 			q.context["deep_mine_contract_succeeded"] = true
 		_set_mine_state(next_state)
 		reinforced_uses = maxi(0, reinforced_uses - 1)
+		if reinforced_uses == 0: protection_crew = ""
 		temporary_supports = false
 	elif behaviour == "reinforce":
 		if not await q.wait_for_work(get_effective_quest_duration(q, reinforce_time), get_tree()):
 			_quest_running = false
 			return
 		_set_mine_state(_last_stable_state)
-		reinforced_uses = 3
-		temporary_supports = false
+		_install_supports(q, profile)
 	elif behaviour in ["brace", "shore_reopen"]:
 		if not await q.wait_for_work(get_effective_quest_duration(q, reinforce_time), get_tree()):
 			_quest_running = false
 			return
-		if behaviour == "brace": reinforced_uses = 3
+		if behaviour == "brace": _install_supports(q, profile)
 		else:
 			temporary_supports = true
 			reinforced_uses = 0
+			protection_crew = ""
 			_set_mine_state(_last_stable_state)
 	elif behaviour == "deepen":
 		if not await q.wait_for_work(get_effective_quest_duration(q, extract_time), get_tree()):
@@ -142,6 +150,11 @@ func execute_quest(q: Quest) -> void:
 
 	q.return_from_quest()
 	_quest_running = false
+
+func _install_supports(q: Quest, profile: QuestProfile) -> void:
+	reinforced_uses = profile.protection_uses if profile != null else 0
+	protection_crew = ", ".join(q.get_crew_names()) if reinforced_uses > 0 else ""
+	temporary_supports = false
 
 func complete_quest(q: Quest) -> void:
 	if get_quest_behaviour(q.quest_key) not in ["extract", "prospect"]:
@@ -217,7 +230,7 @@ func _roll_extract_reward(origin_state: MineState, reward_rolls: int = 1) -> Dic
 			reward[item] = reward.get(item, 0) + depth_loot[item]
 	return reward
 
-func _roll_post_extract_state(origin_state: MineState, profile: QuestProfile = null, danger_multiplier := 1.0) -> MineState:
+func _roll_post_extract_state(origin_state: MineState, profile: QuestProfile, quest: Quest) -> MineState:
 	var info := _get_vein_info_for_state(origin_state)
 	if info == null:
 		return origin_state
@@ -229,8 +242,11 @@ func _roll_post_extract_state(origin_state: MineState, profile: QuestProfile = n
 		1.0
 	)
 	collapse_chance = clampf(collapse_chance + 0.04 * float(maxi(0, depth - 1)), 0.0, 1.0)
-	if reinforced_uses > 0: collapse_chance *= 0.25
-	if temporary_supports: collapse_chance = minf(1.0, collapse_chance + 0.08)
+	var rules := Manager.instance.regional.catalog
+	var danger_multiplier := quest.get_danger_weight_multiplier()
+	var unsupported_chance := clampf(collapse_chance * danger_multiplier, 0.0, 1.0)
+	if reinforced_uses > 0: collapse_chance *= rules.supported_collapse_multiplier
+	if temporary_supports: collapse_chance = minf(1.0, collapse_chance + rules.temporary_support_risk)
 	collapse_chance = clampf(collapse_chance * danger_multiplier, 0.0, 1.0)
 	var exhaust_chance := clampf(
 		info.exhaust_chance * _get_profile_float(profile, "exhaust_multiplier", 1.0)
@@ -242,6 +258,8 @@ func _roll_post_extract_state(origin_state: MineState, profile: QuestProfile = n
 
 	if roll < collapse_chance:
 		return MineState.UNSTABLE
+	if reinforced_uses > 0 and roll < unsupported_chance:
+		quest.context["prevented_by"] = protection_credit()
 	if roll < collapse_chance + exhaust_chance:
 		return MineState.EXHAUSTED
 	return origin_state
@@ -295,8 +313,9 @@ func get_quest_profile_expected_reward(quest_type_key: String) -> String:
 
 func get_quest_context_label(quest_type_key: String) -> String:
 	var lines: Array[String] = [super.get_quest_context_label(quest_type_key), tr("QUEST_MINE_DEPTH_STATUS") % [depth, max_depth]]
-	if reinforced_uses > 0: lines.append(tr("COMMUNITY_MINE_SUPPORTED") % reinforced_uses)
-	if temporary_supports: lines.append(tr("COMMUNITY_MINE_TEMPORARY"))
+	var rules := Manager.instance.regional.catalog
+	if reinforced_uses > 0: lines.append(tr("COMMUNITY_MINE_SUPPORTED") % [protection_credit(), reinforced_uses, roundi(100 * (1.0 - rules.supported_collapse_multiplier))])
+	if temporary_supports: lines.append(tr("COMMUNITY_MINE_TEMPORARY") % roundi(100 * rules.temporary_support_risk))
 	return "\n".join(lines)
 
 func _get_profile_float(profile: QuestProfile, key: String, fallback: float) -> float:

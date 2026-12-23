@@ -9,6 +9,9 @@
 [ext_resource type="Resource" path="res://resources/regional/projects/water.tres" id="projects_0"]
 [ext_resource type="Resource" path="res://resources/regional/projects/food.tres" id="projects_1"]
 [ext_resource type="Resource" path="res://resources/regional/projects/workshop.tres" id="projects_2"]
+[ext_resource type="Resource" path="res://resources/regional/projects/roadside_water.tres" id="roadside_water"]
+[ext_resource type="Resource" path="res://resources/regional/projects/first_supper.tres" id="first_supper"]
+[ext_resource type="Resource" path="res://resources/regional/projects/loan_tools.tres" id="loan_tools"]
 [ext_resource type="Script" path="res://scripts/regional/incident_definition.gd" id="type_incidents"]
 [ext_resource type="Resource" path="res://resources/regional/incidents/silted_spring.tres" id="incidents_0"]
 [ext_resource type="Resource" path="res://resources/regional/incidents/weathered_mine.tres" id="incidents_1"]
@@ -34,6 +37,6 @@
 [resource]
 script = ExtResource("1")
 commissions = Array[ExtResource("type_commissions")]([ExtResource("commissions_0"), ExtResource("commissions_1"), ExtResource("commissions_2"), ExtResource("commissions_3")])
-projects = Array[ExtResource("type_projects")]([ExtResource("projects_0"), ExtResource("projects_1"), ExtResource("projects_2")])
+projects = Array[ExtResource("type_projects")]([ExtResource("projects_0"), ExtResource("projects_1"), ExtResource("projects_2"), ExtResource("roadside_water"), ExtResource("first_supper"), ExtResource("loan_tools")])
 incidents = Array[ExtResource("type_incidents")]([ExtResource("incidents_0"), ExtResource("incidents_1")])
 discoveries = Array[ExtResource("type_discoveries")]([ExtResource("discoveries_0"), ExtResource("discoveries_1"), ExtResource("discoveries_2"), ExtResource("discoveries_3"), ExtResource("discoveries_4"), ExtResource("discoveries_5"), ExtResource("discoveries_6"), ExtResource("discoveries_7"), ExtResource("discoveries_8"), ExtResource("discoveries_9"), ExtResource("discoveries_10"), ExtResource("discoveries_11"), ExtResource("discoveries_12"), ExtResource("discoveries_13"), ExtResource("discoveries_14"), ExtResource("discoveries_15"), ExtResource("discoveries_16"), ExtResource("discoveries_17")])

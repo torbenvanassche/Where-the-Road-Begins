@@ -20,6 +20,12 @@ badges; recipe rewards use item slots explicitly marked as recipe unlocks.
 | Food / Tamsin Reed | Complete a farm harvest or collection | One extra grain per harvest; Quartermaster kit recipe |
 | Workshop / Bram Holt | Complete mine work | Repair commissions 20% faster; supply crafting 15% faster; Reinforced tools recipe |
 
+After the opening, Mara asks for water at the crossing, Tamsin prepares a
+welcome supper and Bram starts lending tools. Each request requires its own
+finished improvement, fresh fieldwork and a single hand-in. The resident's
+reply remains in the journal. Set Follow Up To and Story Requirements on
+the project resource to control when a return request appears.
+
 Each project requires successful related fieldwork, materials, coins and prestige.
 Permanent projects cannot be instantly funded. Water fieldwork authorizes a well
 blueprint for coins/prestige; the foundation collects construction supplies once.
@@ -52,21 +58,22 @@ using the existing equip/quest-modifier system, rather than cosmetic collectible
   duration, outcome loot, service fees and standing rewards. Existing profiles
   have also been balanced and gained explicit consequence text.
 - `incidents/*.tres` defines story prerequisites, eligible source states, the
-  temporary problem state, repair commissions and the local-worker cost. Repair
-  Reward and Funded Reward control the two ways to resolve an incident.
+  temporary problem state, preventive and repair commissions, local-worker cost,
+  resident replies and separate rewards for prevention, repairs and hired help.
 - Story Requirements use existing `StoryObjective` resources. For a project,
   Text gives the translated prerequisite in the request window. Existing
   fieldwork still counts after the prerequisite is met, and issued permits stay
   usable. For an incident, prerequisites are checked before it starts. An
-  Incident Resolved objective uses the incident ID and accepts either resolution.
+  Incident Resolved objective uses the incident ID and accepts all three outcomes.
 - Assign `ProgressionReward` resources to grant coins, prestige, journal entries
   or tasks, and recipe unlocks. A construction project's reward is granted when
   construction finishes.
-- `RegionalProgression.incident_interval`: simulation seconds between requests
-  (default 180). Time pauses with the game. Requests only begin after one completed
-  project and three returned commissions. One active request at a time, no
-  deadline or escalating penalty. Each authored request occurs once per chapter.
-  Active commission targets and supported/protected sources are excluded.
+- The catalog's Incident Timing defaults to 180 simulation seconds after one
+  project and three commissions, with a 30-second retry when no site qualifies.
+  Busy sites are skipped. Only one request can be active, with no deadline.
+  Each incident resolves once. A protected site can avert it without losing a
+  use. Otherwise stewardship can avert it at 6 for the spring or 10 for the mine,
+  plus one per regional hazard. Each prevention grants one prestige by default.
 - Project `improvement_position` / `improvement_scale`: completed props in the plaza.
   No request-author NPCs or interaction triggers spawn.
 
@@ -80,10 +87,13 @@ using the existing equip/quest-modifier system, rather than cosmetic collectible
   timber but adds eight percentage points of collapse risk on the next extraction.
   Deep extraction rolls base-vein loot twice with greater collapse/exhaustion
   risk. Depth loot still rolls once, as shown in the reward preview.
-- **Protect spring** prevents tainting for three draws. Careful drawing costs
+- **Maintain** protects one draw and can restore a tainted spring.
+  **Protect the intake** prevents tainting for three draws. Careful drawing costs
   more and takes longer but yields more water while leaving it fresh.
 - **Careful harvest** trades one work supply and extra time for 5–8 grain and
   seeds. Rushed harvesting returns sooner with a smaller crop.
+- **Secure forest** marks a permanent approach for later ruins delves. The
+  marked trail reduces dangerous outcome weights by 35% and credits the first crew.
 - **Catalogue ruins** is a one-time alternative to consuming the site through
   salvage. It leaves the ruin secured and awards knowledge/equipment access.
 

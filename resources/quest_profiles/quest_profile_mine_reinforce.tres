@@ -12,6 +12,7 @@
 script = ExtResource("1_profile")
 quest_key = "reinforce"
 behaviour = "reinforce"
+protection_uses = 3
 required_role = "crafter"
 translation_key_name = "QUEST_TYPE_REINFORCE"
 description_key = "QUEST_DESC_MINE_REINFORCE"

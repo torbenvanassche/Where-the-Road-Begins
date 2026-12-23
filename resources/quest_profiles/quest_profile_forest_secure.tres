@@ -11,6 +11,9 @@
 script = ExtResource("1_profile")
 quest_key = "secure"
 behaviour = "secure"
+marks_route = "woodland"
+route_note_key = "PREVENTION_WOODS_NOTE"
+result_description_key = "PREVENTION_MARK_WOODS"
 required_role = "security"
 translation_key_name = "QUEST_TYPE_SECURE"
 description_key = "QUEST_DESC_FOREST_SECURE"

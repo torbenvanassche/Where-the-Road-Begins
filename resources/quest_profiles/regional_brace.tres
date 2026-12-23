@@ -20,6 +20,7 @@ message_key = "REGIONAL_QUEST_BRACE_REPORT"
 script = ExtResource("profile")
 quest_key = "brace"
 behaviour = "brace"
+protection_uses = 3
 required_role = "crafter"
 translation_key_name = "REGIONAL_QUEST_BRACE_TITLE"
 description_key = "REGIONAL_QUEST_BRACE_DESC"

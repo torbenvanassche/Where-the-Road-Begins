@@ -63,8 +63,8 @@ func refresh() -> void:
 	var state := regional.projects[request_id]
 	title_label.text = definition.get_title()
 	resident_label.text = "%s · %s" % [definition.resident_name, tr(definition.resident_role_key)]
-	request_label.text = tr(definition.complete_key if state.completed else definition.request_key)
-	if not state.fieldwork_crew.is_empty():
+	request_label.text = regional.request_text(definition)
+	if not state.fieldwork_crew.is_empty() and not (state.completed and definition.resident_reply != null):
 		var credit_key := "COMMUNITY_CREW_THANKS" if state.completed else "COMMUNITY_CREW_REPORT"
 		request_label.text += "\n\n" + tr(credit_key) % state.fieldwork_crew
 	%Benefit.text = tr(definition.benefit_key)
@@ -153,7 +153,7 @@ func _refresh_project_actions(definition: CommunityProjectDefinition, state: Com
 		if not definition.commission_types.any(func(type: String) -> bool: return available_types.has(type)):
 			work.text = "QUEST_REQUEST_PREPARE_SOURCE"
 			work.tooltip_text = tr("QUEST_REQUEST_PREPARE_HINT")
-	work.tooltip_text += "\n" + tr("REQUEST_MATCHING_WORK") + ": " + _commission_names(definition)
+	work.tooltip_text += "\n" + tr("REQUEST_MATCHING_WORK") + ": " + _commission_names(definition, site)
 	if work.disabled: work.tooltip_text = story_reason
 
 	var reason := regional.completion_block_reason(request_id)
@@ -244,8 +244,8 @@ func _clear(parent: Node) -> void:
 		child.queue_free()
 
 func _open_work() -> void:
-	if request_id == INCIDENT_REQUEST: Manager.instance.regional.open_incident_work()
-	else: Manager.instance.regional.open_project_work(request_id)
+	if request_id == INCIDENT_REQUEST: Manager.instance.regional.open_incident_work(self)
+	else: Manager.instance.regional.open_project_work(request_id, self)
 
 func _complete() -> void:
 	var regional := Manager.instance.regional
@@ -264,13 +264,18 @@ func _needed_recipe() -> ItemInfo:
 	return null
 
 func _view_recipe() -> void:
-	CraftingGuidance.view_recipe(_needed_recipe())
+	CraftingGuidance.view_recipe(_needed_recipe(), self)
 
-func _commission_names(definition: CommunityProjectDefinition) -> String:
+func _commission_names(definition: CommunityProjectDefinition, site: QuestObjective) -> String:
 	var names := PackedStringArray()
 	for key: String in definition.commission_types:
+		var profile := site.get_profile(key) if site != null else null
+		if profile != null:
+			names.append(profile.get_display_name())
+			continue
 		var label := tr("QUEST_TYPE_" + key.to_upper())
-		if label.begins_with("QUEST_TYPE_"): label = key.replace("_", " ").capitalize()
+		if label.begins_with("QUEST_TYPE_"): label = tr("REGIONAL_QUEST_%s_TITLE" % key.to_upper())
+		if label.begins_with("REGIONAL_QUEST_"): label = key.capitalize()
 		names.append(label)
 	return ", ".join(names)
 

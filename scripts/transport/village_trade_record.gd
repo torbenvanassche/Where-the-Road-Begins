@@ -8,6 +8,8 @@ var completed := 0
 var influence := 0
 var phase := "available"
 var request_id := ""
+# Older saves did not keep the agreed payment after the horse returned.
+var last_payment := -1
 var deliveries: Dictionary[String, int] = {}
 var partnership_reward_applied := false
 

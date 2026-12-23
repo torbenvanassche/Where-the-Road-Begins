@@ -87,6 +87,12 @@ static func create(quest: Quest, manager: QuestManager) -> QuestOfferPreview:
 		result.minimum_crew_offer = QuestPartyPlanner.get_minimum_offer(quest, available_for_assignment)
 		return result
 	result.has_crew = true
+	var projected := PackedStringArray()
+	for volunteer: NPC in assignment.members:
+		var key := "OFFER_LIKELY_LEAD" if volunteer == assignment.primary else "OFFER_LIKELY_SUPPORT"
+		projected.append(TranslationServer.translate(key) % [volunteer.get_display_name(), volunteer.get_traits_label()])
+	projected.append_array(result.provider_details)
+	result.provider_details = projected
 	quest.party.assign(assignment.members)
 	quest.primary_member = assignment.primary
 	quest.support_members.assign(assignment.supports)

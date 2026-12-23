@@ -158,7 +158,10 @@ func get_request(coord: Vector3i) -> ShipmentRequest:
 				request = _repeat_at(coord, _next_repeat_cycle(coord, record.cycle))
 		elif request == null or not trade_catalog.retired_orders.has(request):
 			request = get_pending_partnership_order(coord)
-	if request != null and get_repeat_order(request.id) != null:
+	if request != null and record.phase == "fulfilled" and record.last_payment >= 0:
+		request = request.duplicate()
+		request.payment = record.last_payment
+	elif request != null and record.phase == "available" and get_repeat_order(request.id) != null:
 		request = request.duplicate()
 		request.payment = TradeDemand.bonus_payment(request.payment, Manager.instance.reputation.reputation, record.influence)
 	return request
@@ -406,6 +409,7 @@ func _arrive() -> void:
 			record.phase = "available"
 		else:
 			if quest != null: quest.finish_return()
+			record.last_payment = active_shipment.payment
 			record.phase = "fulfilled"
 		active_shipment.clear()
 		_park_idle_horse()

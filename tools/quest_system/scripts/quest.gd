@@ -3,6 +3,8 @@ class_name Quest extends Resource
 const Preparation := preload("res://scripts/quests/expedition_preparation.gd")
 const DRAFT_AUTHOR := "story_draft_author"
 const DRAFT_AUTHOR_ID := "story_draft_author_id"
+const VILLAGE_LEAD_ID := "village_lead_id"
+const VILLAGE_REQUEST := "village_request"
 const ARRIVAL_HARVESTER := "arrival_harvester"
 
 enum QuestState {

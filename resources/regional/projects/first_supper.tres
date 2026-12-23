@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="CommunityProjectDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/regional/community_project_definition.gd" id="project"]
+[ext_resource type="Resource" path="res://resources/regional/projects/food.tres" id="parent"]
+[ext_resource type="Script" path="res://scripts/helpers/story_objective.gd" id="objective"]
+[ext_resource type="Script" path="res://scripts/helpers/story_line.gd" id="line"]
+[ext_resource type="Script" path="res://scripts/helpers/progression_reward.gd" id="reward"]
+[ext_resource type="Script" path="res://tools/inventory/scripts/data/item_info.gd" id="item"]
+[ext_resource type="Resource" path="res://resources/item_info/grain.tres" id="goods"]
+
+[sub_resource type="Resource" id="opening"]
+script = ExtResource("objective")
+text = "COMMUNITY_TASK_FOOTHOLD"
+condition = 4
+
+[sub_resource type="Resource" id="reply"]
+script = ExtResource("line")
+text_key = "VILLAGE_FIRST_SUPPER_REPLY"
+
+[sub_resource type="Resource" id="payment"]
+script = ExtResource("reward")
+coins = 26
+
+[resource]
+script = ExtResource("project")
+id = "first_supper"
+title_key = "VILLAGE_FIRST_SUPPER_TITLE"
+resident_name = "Tamsin Reed"
+resident_role_key = "COMMUNITY_FOOD_ROLE"
+request_key = "VILLAGE_FIRST_SUPPER_REQUEST"
+complete_key = "VILLAGE_FIRST_SUPPER_REPLY"
+benefit_key = "VILLAGE_FIRST_SUPPER_BENEFIT"
+crafting_item_ids = Array[String](["travel_rations"])
+crafting_duration_multiplier = 0.8
+objective_key = "VILLAGE_FIRST_SUPPER_WORK"
+exploration_key = "QUEST_REQUEST_EXPLORE_FOOD"
+site_kind = "farmland"
+commission_types = Array[String](["harvest","careful_harvest","rush_harvest"])
+materials = Dictionary[ExtResource("item"), int]({ExtResource("goods"): 3})
+coin_cost = 0
+prestige_cost = 0
+reputation_reward = 1
+follow_up_to = ExtResource("parent")
+resident_reply = SubResource("reply")
+story_requirements = Array[ExtResource("objective")]([SubResource("opening")])
+completion_reward = SubResource("payment")

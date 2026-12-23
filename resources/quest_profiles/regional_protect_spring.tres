@@ -22,6 +22,7 @@ message_key = "REGIONAL_QUEST_PROTECT_SPRING_REPORT"
 script = ExtResource("profile")
 quest_key = "protect_spring"
 behaviour = "protect"
+protection_uses = 3
 required_role = "crafter"
 translation_key_name = "REGIONAL_QUEST_PROTECT_SPRING_TITLE"
 description_key = "REGIONAL_QUEST_PROTECT_SPRING_DESC"

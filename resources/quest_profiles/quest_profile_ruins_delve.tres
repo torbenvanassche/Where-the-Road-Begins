@@ -8,10 +8,21 @@
 [ext_resource type="Script" uid="uid://c8ngjbq8w5gjr" path="res://tools/inventory/scripts/data/item_info.gd" id="6_ar7dy"]
 [ext_resource type="Resource" path="res://resources/quest_supports/security_escort.tres" id="6_security"]
 
+[ext_resource type="Script" path="res://scripts/helpers/story_line.gd" id="line"]
+
+[sub_resource type="Resource" id="report"]
+script = ExtResource("line")
+text_key = "PREVENTION_WOODS_RETURN"
+prefix_speaker = true
+
 [resource]
 script = ExtResource("1_profile")
 quest_key = "delve"
 behaviour = "delve"
+follows_route = "woodland"
+route_danger_multiplier = 0.65
+route_hint_key = "PREVENTION_WOODS_HINT"
+route_report = SubResource("report")
 required_role = "delver"
 translation_key_name = "QUEST_TYPE_DELVE"
 description_key = "QUEST_DESC_RUINS_DELVE"

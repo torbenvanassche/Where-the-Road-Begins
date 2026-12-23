@@ -21,16 +21,11 @@ func _ready() -> void:
 func refresh_step_state(owner_settlement: Settlement) -> void:
 	if current_step == null:
 		return
-	var step_visible := _meets_settlement_level_requirement(owner_settlement)
-	current_step.visible = step_visible
-	visible = step_visible
-
-func _meets_settlement_level_requirement(owner_settlement: Settlement) -> bool:
-	if owner_settlement == null or current_step == null:
-		return true
-	if not ("required_settlement_level" in current_step):
-		return true
-	return owner_settlement.level >= int(current_step.required_settlement_level)
+	# A finished service can require a higher level to operate than to build.
+	var foundation := current_step as BuildRequest
+	visible = foundation == null or owner_settlement == null or owner_settlement.level >= foundation.required_settlement_level
+	if foundation != null:
+		foundation.visible = visible
 	
 func _on_step_completed(step: BuildRequest) -> void:
 	if step != current_step: return

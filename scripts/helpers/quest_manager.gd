@@ -142,6 +142,7 @@ func get_waiting_commission_status(quest: Quest) -> PackedStringArray:
 	var offer := QuestPartyPlanner.get_minimum_offer(quest, available)
 	if offer >= 0:
 		var step := "COMMISSION_WAIT_PAY_STEP" if get_commission_pay_limit(quest) >= offer else "COMMISSION_WAIT_PAY_SAVE_STEP"
+		if offer == 1: return _waiting_status("COMMISSION_WAIT_PAY_ONE", step)
 		return _waiting_status("COMMISSION_WAIT_PAY", step, [offer])
 
 	var roles: Dictionary[String, int] = {manager.hub.get_required_role_for_quest(quest): 1}

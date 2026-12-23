@@ -34,6 +34,12 @@ extends Resource
 @export var improvement_scale := 0.8
 
 @export_group("Story Progress")
+## Optional request unlocked by a completed improvement. Does not count as another improvement.
+@export var follow_up_to: CommunityProjectDefinition
+## Give the original lead first refusal when arranging this request through the board.
+@export var invite_previous_lead := true
+## Optional closing line from the resident. Accepts {crew} and {previous_crew}.
+@export var resident_reply: StoryLine
 @export var story_requirements: Array[StoryObjective] = []
 @export var completion_reward: ProgressionReward
 

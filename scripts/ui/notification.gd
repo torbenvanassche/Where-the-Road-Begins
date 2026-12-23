@@ -54,7 +54,10 @@ func notify_crafted_item(item: ItemInfo) -> void:
 		_enqueue(tr("NOTICE_CRAFTED") % _safe(item.get_display_name()), GameUI.SUCCESS, item.texture)
 
 func notify_project_completed(definition: CommunityProjectDefinition) -> void:
-	var text := "[b]%s[/b]\n%s" % [_safe(tr("COMMUNITY_COMPLETED") % definition.get_title()), _safe(tr(definition.benefit_key))]
+	var detail := Manager.instance.regional.request_text(definition) if definition.resident_reply != null else tr(definition.benefit_key)
+	var text := "[b]%s[/b]\n%s" % [_safe(tr("COMMUNITY_COMPLETED") % definition.get_title()), _safe(detail)]
+	if definition.completion_reward != null and definition.completion_reward.coins > 0:
+		text += "\n" + _inline_icon(preload("res://sprites/items/HA_ICON_02_Coin.png")) + " +%d" % definition.completion_reward.coins
 	text += "\n" + _inline_icon(preload("res://sprites/ui/line/lucide/reputation.svg")) + " +%d" % definition.reputation_reward
 	for item: ItemInfo in definition.reward_items:
 		text += "   " + _inline_icon(item.texture) + " +%d" % definition.reward_items[item]

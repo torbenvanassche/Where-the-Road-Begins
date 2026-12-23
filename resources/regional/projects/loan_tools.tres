@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="CommunityProjectDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/regional/community_project_definition.gd" id="project"]
+[ext_resource type="Resource" path="res://resources/regional/projects/workshop.tres" id="parent"]
+[ext_resource type="Script" path="res://scripts/helpers/story_objective.gd" id="objective"]
+[ext_resource type="Script" path="res://scripts/helpers/story_line.gd" id="line"]
+[ext_resource type="Script" path="res://scripts/helpers/progression_reward.gd" id="reward"]
+[ext_resource type="Script" path="res://tools/inventory/scripts/data/item_info.gd" id="item"]
+[ext_resource type="Resource" path="res://resources/item_info/work_supplies.tres" id="goods"]
+
+[sub_resource type="Resource" id="opening"]
+script = ExtResource("objective")
+text = "COMMUNITY_TASK_FOOTHOLD"
+condition = 4
+
+[sub_resource type="Resource" id="reply"]
+script = ExtResource("line")
+text_key = "VILLAGE_LOAN_TOOLS_REPLY"
+
+[sub_resource type="Resource" id="payment"]
+script = ExtResource("reward")
+coins = 32
+
+[resource]
+script = ExtResource("project")
+id = "loan_tools"
+title_key = "VILLAGE_LOAN_TOOLS_TITLE"
+resident_name = "Bram Holt"
+resident_role_key = "COMMUNITY_WORKSHOP_ROLE"
+request_key = "VILLAGE_LOAN_TOOLS_REQUEST"
+complete_key = "VILLAGE_LOAN_TOOLS_REPLY"
+benefit_key = "VILLAGE_LOAN_TOOLS_BENEFIT"
+duration_behaviours = Array[String](["extract"])
+work_duration_multiplier = 0.9
+objective_key = "VILLAGE_LOAN_TOOLS_WORK"
+exploration_key = "QUEST_REQUEST_EXPLORE_WORKSHOP"
+site_kind = "mines"
+commission_types = Array[String](["extract","stabilized_extract","sample_vein"])
+materials = Dictionary[ExtResource("item"), int]({ExtResource("goods"): 2})
+coin_cost = 0
+prestige_cost = 0
+reputation_reward = 1
+follow_up_to = ExtResource("parent")
+resident_reply = SubResource("reply")
+story_requirements = Array[ExtResource("objective")]([SubResource("opening")])
+completion_reward = SubResource("payment")

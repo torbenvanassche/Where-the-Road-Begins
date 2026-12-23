@@ -22,7 +22,7 @@ func is_service_enabled() -> bool:
 	return enabled and _meets_level_requirement() and _is_built()
 
 func refresh_service_state() -> void:
-	visible = is_service_enabled()
+	visible = enabled and _is_built()
 
 func _meets_level_requirement() -> bool:
 	var owner_settlement := get_settlement()

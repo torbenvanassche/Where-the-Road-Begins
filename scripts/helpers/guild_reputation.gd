@@ -22,8 +22,10 @@ func record_quest(quest: Quest) -> void:
 	if profile != null:
 		reputation += profile.guild_reputation_reward
 		notoriety += profile.notoriety_reward
-		stewardship += profile.stewardship_change
-		regional_hazard = maxi(0, regional_hazard + profile.regional_hazard_change)
+		# A failed patrol cannot make later work safer.
+		if quest.outcome == null or not quest.outcome.is_dangerous:
+			stewardship += profile.stewardship_change
+			regional_hazard = maxi(0, regional_hazard + profile.regional_hazard_change)
 	elif quest.quest_key == "scout":
 		reputation += 1
 		notoriety += 1 if quest.scout_revealed_tiles >= 8 else 0
@@ -38,7 +40,8 @@ func get_summary() -> String:
 	return tr("STANDING_SUMMARY") % [reputation, completed_quests]
 
 func get_detailed_summary() -> String:
-	return tr("STANDING_DETAILS") % [reputation, completed_quests, Manager.instance.hub.prestige, Manager.instance.hub.recruitment_prestige]
+	var details := tr("STANDING_DETAILS") % [reputation, completed_quests, Manager.instance.hub.prestige, Manager.instance.hub.recruitment_prestige]
+	return details + "\n" + tr("PREVENTION_STANDING") % [stewardship, regional_hazard]
 
 func _update_journal_progress(quest: Quest) -> void:
 	if Manager.instance == null or Manager.instance.journal == null:

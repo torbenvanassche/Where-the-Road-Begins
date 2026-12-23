@@ -4,7 +4,7 @@ extends RefCounted
 const WORLD_SETTINGS := ["generation_version", "world_chunk_radius", "startup_work_budget_ms", "same_discovery_spacing", "discovery_repeat_penalty", "structure_candidates_per_step", "discovery_variation_radius", "discovery_variant_repeat_penalty", "disruption_spacing", "generate_chunks_near_player", "player_settlement", "chunk_radius", "chunk_size", "pointy_top", "_spacing", "generate_elevation", "elevation_unit_height", "elevation_feature_cell_size", "elevation_feature_density", "elevation_min_radius", "elevation_max_radius", "keep_protected_chunks_flat", "protected_chunk_elevation_buffer", "generate_slope_entrances", "slope_entrance_density", "minimum_slope_entrances_per_area", "elevated_tiles_per_extra_slope_entrance", "custom_regions", "use_global_regions", "generate_ocean", "protected_chunks", "protected_chunk_feature_buffer", "settlement_feature_buffer", "required_starting_structures", "required_structure_max_walk_distance", "repair_failed_starter_terrain", "nearby_settlement", "settlement_min_walk_distance", "settlement_max_walk_distance"]
 const NPC_FIELDS := ["npc_info", "recruited_display_name", "career_id", "recruited_traits", "has_recruited_traits", "rank", "rank_experience", "equipment", "earned_currency", "rest_remaining_seconds", "rest_duration_seconds", "recovering_from_injury", "active_injuries", "career_age_seconds", "retirement_pending", "last_completed_quest_key"]
 const HUB_FIELDS := ["currency", "prestige", "recruitment_prestige", "spots", "activity_log", "alchemy_trial_completed"]
-const REGIONAL_FIELDS := ["projects", "unlocked_recipes", "resolved_incidents", "active_incident", "completed_commissions", "expeditions_completed", "chapter_complete", "incident_remaining", "incident_serial", "selected_project"]
+const REGIONAL_FIELDS := ["projects", "unlocked_recipes", "resolved_incidents", "prevented_incidents", "marked_routes", "active_incident", "completed_commissions", "expeditions_completed", "chapter_complete", "incident_remaining", "incident_serial", "selected_project"]
 const REPUTATION_FIELDS := ["reputation", "notoriety", "stewardship", "regional_hazard", "completed_quests", "supported_world_sites"]
 const HISTORY_FIELDS := ["offered_currency_reward", "minimum_rank_override", "rank_experience_reward", "scout_revealed_tiles", "scout_discovered_structures", "outcome", "party", "primary_member", "support_members", "party_fates", "supplies", "required_cargo", "work_remaining"]
 const TERRAIN_FIELDS := ["rotation", "movement_cost", "generated_elevation_units", "structure_root_tile", "asset_uphill_edge", "slope_rise_units", "connector_mask", "navigation_only_mask", "edge_height_offsets"]
@@ -191,6 +191,9 @@ func restore(data: Dictionary[String, Variant], grid: MainGrid, progress: WorldG
 	for row in data.roster:
 		var npc := codec.npcs[row.id] as NPC
 		codec.apply_fields(npc, row.fields)
+		if npc.npc_info != null and (not npc.has_recruited_traits or npc.recruited_traits == npc.npc_info.traits):
+			npc.recruited_traits = npc.npc_info.traits_for_recruit(npc.get_display_name())
+			npc.has_recruited_traits = true
 		npc.global_position = npc.get_recovery_position() if npc.rest_remaining_seconds > 0 else npc.get_operation_home_position()
 		npc.set_state(NPC.NPCState.RESTING if npc.rest_remaining_seconds > 0 else NPC.NPCState.IDLE)
 	for row in data.history:
@@ -226,6 +229,10 @@ func restore(data: Dictionary[String, Variant], grid: MainGrid, progress: WorldG
 			var node := _saved_node(root, state.path)
 			if node == null: return false
 			codec.apply_fields(node, state.fields)
+			if node is Tavern:
+				for candidate: RecruitCandidate in node.candidates:
+					if candidate.profile != null and candidate.traits == candidate.profile.traits:
+						candidate.traits = candidate.profile.traits_for_recruit(candidate.display_name)
 			if node is QuestObjective and not state.fields.has("discovery_resolved"):
 				node.discovery_resolved = true
 			if node is Settlement:
@@ -316,6 +323,7 @@ func restore(data: Dictionary[String, Variant], grid: MainGrid, progress: WorldG
 	codec.apply_fields(manager.continuing.chronicle, TypedData.string_map(data.get("careers", {})))
 	if not story.has("expedition"): manager.continuing.restore_legacy_progress()
 	if not story.has("completed_commissions"): manager.continuing.restore_commission_history()
+	if not data.get("regional", {}).has("marked_routes"): manager.regional.restore_legacy_routes()
 	if not data.has("careers"): manager.continuing.restore_legacy_careers()
 	manager.continuing.queue_refresh()
 	manager.player_instance.global_position = codec.decode(data.player.position)

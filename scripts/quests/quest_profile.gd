@@ -38,6 +38,20 @@ class_name QuestProfile extends Resource
 @export_range(-10, 10, 1) var stewardship_change: int = 0
 @export_range(-10, 10, 1) var regional_hazard_change: int = 0
 
+@export_group("Preventive work")
+## Draws or extractions protected by a successful spring or mine job.
+@export_range(0, 30, 1) var protection_uses := 0
+## Successful work marks this route for later expeditions. Keep route IDs stable.
+@export var marks_route := ""
+## A journal entry for the first successful crew. Supports {crew}.
+@export var route_note_key := ""
+## Apply the multiplier to dangerous outcome weights when this route has been marked.
+@export var follows_route := ""
+@export_range(0.0, 1.0, 0.05) var route_danger_multiplier := 1.0
+@export var route_hint_key := ""
+## Spoken by the expedition lead. Supports {crew} and {trailblazers}.
+@export var route_report: StoryLine
+
 @export_group("Story Progress")
 @export var story_requirements: Array[StoryObjective] = []
 @export var completion_reward: ProgressionReward

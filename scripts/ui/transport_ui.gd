@@ -1,19 +1,14 @@
 extends VBoxContainer
 
 @onready var destinations: OptionButton = %Destinations
-var _upgrade: Button
+@onready var _upgrade: Button = %Upgrade
 var selected := Vector3i.MAX
 var _coords: Array[Vector3i] = []
 var _refresh_pending := false
 
 func _ready() -> void:
-	_upgrade = Button.new()
-	_upgrade.text = tr("TRADE_UPGRADE_ACTION")
-	_upgrade.tooltip_text = tr("TRADE_UPGRADE_HINT")
 	_upgrade.pressed.connect(func() -> void:
 		if not Manager.instance.transport.upgrade_carrier(): _show_error(Manager.instance.transport.last_error))
-	add_child(_upgrade)
-	move_child(_upgrade, %Actions.get_index())
 	visibility_changed.connect(_queue_refresh)
 	Manager.instance.transport.journey_progress_changed.connect(_refresh_progress)
 	destinations.item_selected.connect(func(index: int) -> void: selected = _coords[index]; _refresh())
@@ -66,22 +61,23 @@ func _refresh() -> void:
 		selected = transport.active_shipment.destination if not transport.active_shipment.is_empty() else Vector3i.MAX
 		if not _coords.has(selected): selected = _coords[0] if not _coords.is_empty() else Vector3i.MAX
 	var exists := selected != Vector3i.MAX
-	%RequestBody.visible = exists
-	%Scroll.visible = exists
+	var request := transport.get_request(selected) if exists else null
+	%Scroll.visible = request != null
 	%Actions.visible = exists
 	%FooterDivider.visible = exists
-	%Empty.visible = not exists
+	%Empty.visible = request == null
+	%Empty.text = tr("SHIPMENT_NO_ORDER" if exists else "SHIPMENT_NO_VILLAGES")
 	%Feedback.visible = not %Feedback.text.is_empty()
 	destinations.visible = exists
 	destinations.disabled = not exists
 	if not exists: return
 	destinations.select(_coords.find(selected))
-	var request := transport.get_request(selected)
-	var has_order := request != null
-	if not has_order:
-		request = ShipmentRequest.new()
-		request.title_key = "SHIPMENT_NO_ORDER"
-	%RequestBody.visible = has_order
+	if request == null:
+		%Dispatch.hide()
+		%NextRequest.hide()
+		%Recall.hide()
+		%Resume.hide()
+		return
 	var record := transport.get_record(selected)
 	var shipment: ShipmentJourney = transport.active_shipment
 	var this_shipment: bool = not shipment.is_empty() and shipment.destination == selected
@@ -89,7 +85,10 @@ func _refresh() -> void:
 	%Description.text = tr(request.description_key)
 	var delivered: bool = record.phase == "fulfilled" or (this_shipment and shipment.phase in ["unloading", "returning"])
 	%RewardHeading.text = tr("SHIPMENT_REWARDS_RECEIVED" if delivered else "SHIPMENT_REWARDS_ON_DELIVERY")
-	%CoinReward.set_amount(int(shipment.payment) if this_shipment else request.payment)
+	if record.phase == "fulfilled" and record.last_payment < 0 and transport.get_repeat_order(request.id) != null:
+		%CoinReward.set_text_value("—")
+	else:
+		%CoinReward.set_amount(shipment.payment if this_shipment else request.payment)
 	%ReputationReward.set_amount(int(shipment.reputation) if this_shipment else request.reputation_reward, true)
 	%InfluenceReward.set_amount(1, true)
 	%PrestigeReward.set_amount(request.prestige_reward, true)
@@ -131,7 +130,7 @@ func _refresh() -> void:
 	var blocked_reason := transport.dispatch_block_reason(selected)
 	%Dispatch.disabled = not blocked_reason.is_empty()
 	%Dispatch.tooltip_text = blocked_reason
-	%Dispatch.visible = record.phase == "available" and has_order
+	%Dispatch.visible = record.phase == "available"
 	var next_order := transport.get_next_order(selected) if record.phase == "fulfilled" else null
 	%NextRequest.visible = record.phase == "fulfilled"
 	%NextRequest.text = tr(next_order.prepare_label if next_order != null and not next_order.prepare_label.is_empty() else "SHIPMENT_NEXT_REQUEST")
@@ -139,10 +138,9 @@ func _refresh() -> void:
 	%NextRequest.tooltip_text = tr("SHIPMENT_NO_ORDER") if next_order == null else ""
 	%Recall.visible = this_shipment and shipment.phase == "outbound"
 	%Resume.visible = this_shipment and shipment.blocked
-	%Locate.visible = true
-	%Materials.visible = has_order and record.phase != "fulfilled" and (not this_shipment or shipment.phase == "outbound")
+	%Materials.visible = record.phase != "fulfilled" and (not this_shipment or shipment.phase == "outbound")
 	if this_shipment:
-		%Status.text = tr("SHIPMENT_ROUTE_BLOCKED") if shipment.blocked else tr("SHIPMENT_PHASE_" + str(shipment.phase).to_upper()) % ceili(transport.remaining_seconds())
+		_refresh_progress()
 	elif record.phase == "fulfilled":
 		%Status.text = tr("SHIPMENT_PARTNER_FULFILLED" if transport.is_partner(selected) else "SHIPMENT_ORDER_FULFILLED")
 	else:
@@ -161,15 +159,10 @@ func _refresh() -> void:
 	%State.text = tr(state_key)
 	%State.theme_type_variation = state_variation
 	%Journey.visible = this_shipment
-	if this_shipment:
-		if shipment.phase == "unloading":
-			%Journey.value = 100.0 * (1.0 - float(shipment.unload_remaining) / maxf(0.01, float(shipment.unload_duration)))
-		else: %Journey.value = 100.0 * maxf(0, int(shipment.index) - 1) / maxi(1, shipment.route.size() - 1)
 	%CargoHint.visible = %Materials.visible
 	%Carrier.visible = %Materials.visible
 	%Have.text = tr("SHIPMENT_COLUMN_LOADED" if this_shipment else "SHIPMENT_COLUMN_HAVE")
 	%DemandDivider.visible = %Materials.visible
-	%Feedback.visible = not %Feedback.text.is_empty()
 
 func _dispatch() -> void:
 	if not Manager.instance.transport.dispatch(selected): _show_error(Manager.instance.transport.last_error)

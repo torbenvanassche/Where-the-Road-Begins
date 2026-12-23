@@ -1,6 +1,21 @@
 [gd_resource type="Resource" script_class="IncidentDefinition" format=3]
 [ext_resource type="Script" path="res://scripts/regional/incident_definition.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/helpers/progression_reward.gd" id="reward"]
+[ext_resource type="Script" path="res://scripts/helpers/story_line.gd" id="line"]
+
+[sub_resource type="Resource" id="protected"]
+script = ExtResource("line")
+text_key = "PREVENTION_MINE_LOCAL"
+prefix_speaker = true
+
+[sub_resource type="Resource" id="regional"]
+script = ExtResource("line")
+text_key = "PREVENTION_MINE_REGIONAL"
+prefix_speaker = true
+
+[sub_resource type="Resource" id="prevented"]
+script = ExtResource("reward")
+prestige = 1
 
 [sub_resource type="Resource" id="repair"]
 script = ExtResource("reward")
@@ -16,4 +31,9 @@ eligible_states = Array[String](["POOR_VEIN", "RICH_VEIN"])
 problem_state = "UNSTABLE"
 repair_types = Array[String](["reinforce", "quick_reopen"])
 funding_cost = 35
+prevention_types = Array[String](["brace"])
+stewardship_required = 10
+protected_reply = SubResource("protected")
+stewardship_reply = SubResource("regional")
+prevention_reward = SubResource("prevented")
 repair_reward = SubResource("repair")

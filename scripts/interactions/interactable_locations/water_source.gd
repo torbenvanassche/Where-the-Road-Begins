@@ -31,12 +31,17 @@ func can_interact() -> bool:
 
 func get_filtered_quest_types(active_state: int = state_machine.get_current_state_index()) -> Array[String]:
 	var options := super.get_filtered_quest_types(active_state)
-	if protected_uses > 0: options.erase("protect_spring")
+	if protected_uses > 0:
+		for profile: QuestProfile in quest_profiles:
+			if profile != null and profile.protection_uses > 0: options.erase(profile.quest_key)
 	return options
+
+func protection_remaining() -> int:
+	return protected_uses
 
 func get_quest_context_label(key: String) -> String:
 	var context := super.get_quest_context_label(key)
-	return context + ("\n" + tr("COMMUNITY_WATER_PROTECTED") % protected_uses if protected_uses > 0 else "")
+	return context + ("\n" + tr("COMMUNITY_WATER_PROTECTED") % [protection_credit(), protected_uses] if protected_uses > 0 else "")
 
 func execute_quest(q: Quest) -> void:
 	if _quest_running:
@@ -54,7 +59,8 @@ func execute_quest(q: Quest) -> void:
 		_pending_reward = outcome.roll_loot()
 		if outcome.has_next_state():
 			var next := WaterState[outcome.next_state] as WaterState
-			if protected_uses > 0 and behaviour in ["fill", "draw"]:
+			if protected_uses > 0 and behaviour in ["fill", "draw"] and next == WaterState.TAINTED:
+				q.context["prevented_by"] = protection_credit()
 				next = WaterState.FRESH
 				outcome.next_state = "FRESH"
 			_set_water_state(next)
@@ -65,8 +71,13 @@ func execute_quest(q: Quest) -> void:
 			"purify", "maintain":
 				_set_water_state(WaterState.FRESH)
 
-	if behaviour == "protect": protected_uses = 3
-	elif behaviour in ["fill", "draw"]: protected_uses = maxi(0, protected_uses - 1)
+	var profile := get_profile(q.quest_key)
+	if profile != null and profile.protection_uses > 0 and (outcome == null or not outcome.is_dangerous):
+		protected_uses = profile.protection_uses
+		protection_crew = ", ".join(q.get_crew_names())
+	elif behaviour in ["fill", "draw"]:
+		protected_uses = maxi(0, protected_uses - 1)
+		if protected_uses == 0: protection_crew = ""
 	q.return_from_quest()
 	_quest_running = false
 

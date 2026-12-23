@@ -23,6 +23,13 @@ var lost_equipment: Dictionary[ItemInfo, int] = {}
 var lost_adventurer_names: Array[String] = []
 var discovery_id := ""
 var discovery_resolved := false
+var protection_crew := ""
+
+func protection_remaining() -> int:
+	return 0
+
+func protection_credit() -> String:
+	return protection_crew if not protection_crew.is_empty() else tr("PREVENTION_LOCAL_CREW")
 
 func _ready() -> void:
 	super()
@@ -167,10 +174,18 @@ func roll_quest_outcome(quest_or_type: Variant, danger_multiplier: float = 1.0) 
 		if occupation != null:
 			resolved_danger_multiplier *= maxf(0.0, occupation.danger_weight_multiplier)
 
+	var regional := Manager.instance.regional
+	var follows_route := quest != null and resolved_danger_multiplier > 0.0 and regional.route_available(profile)
+	if follows_route: resolved_danger_multiplier *= profile.route_danger_multiplier
 	var outcome_definition := profile.roll_outcome(resolved_danger_multiplier, resolved_success_multiplier)
 	if outcome_definition == null:
 		return null
 	var resolved_outcome := outcome_definition.create_runtime_copy()
+	if follows_route and profile.route_report != null:
+		var crew := quest.get_crew_names()
+		resolved_outcome.append_summary(profile.route_report.render(crew[0] if not crew.is_empty() else tr("PREVENTION_LOCAL_CREW"), {
+			"crew": ", ".join(crew), "trailblazers": regional.route_crew(profile.follows_route),
+		}))
 	if quest != null:
 		quest.outcome = resolved_outcome
 	return resolved_outcome
@@ -204,6 +219,10 @@ func get_quest_context_label(_quest_type_key: String) -> String:
 	if not threat.is_empty(): lines.append(threat)
 	var profile := get_profile(_quest_type_key)
 	if profile != null and not profile.result_description_key.is_empty(): lines.append(tr(profile.result_description_key))
+	if profile != null and profile.protection_uses > 0:
+		lines.append(tr("PREVENTION_USES") % profile.protection_uses)
+	if profile != null and not profile.route_hint_key.is_empty() and Manager.instance.regional.route_available(profile) and state_machine.get_current_state() != "SECURED":
+		lines.append(tr(profile.route_hint_key).format({"trailblazers": Manager.instance.regional.route_crew(profile.follows_route)}))
 	if profile != null and profile.guild_currency_reward > 0: lines.append(tr("COMMUNITY_COMMISSION_FEE") % profile.guild_currency_reward)
 	return "\n".join(lines)
 

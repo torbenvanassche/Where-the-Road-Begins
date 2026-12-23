@@ -15,6 +15,7 @@ static func build(quest: Quest, available_npcs: Array[NPC], offered_pay := -1) -
 	var best_assignment: Assignment = null
 	var prefers_new_lead: bool = quest.context.has(Quest.DRAFT_AUTHOR)
 	var arrival_lead := str(quest.context.get(Quest.ARRIVAL_HARVESTER, ""))
+	var familiar_id := str(quest.context.get(Quest.VILLAGE_LEAD_ID, ""))
 	for primary: NPC in available_npcs:
 		if primary == null:
 			continue
@@ -30,14 +31,14 @@ static func build(quest: Quest, available_npcs: Array[NPC], offered_pay := -1) -
 		var complete := true
 
 		for definition: QuestSupportDefinition in quest.get_selected_support_definitions():
-			var support_npc := _get_best_support_npc(quest, definition, remaining, offered_pay)
+			var support_npc := _get_best_support_npc(quest, definition, remaining, offered_pay, primary)
 			if support_npc == null:
 				complete = false
 				break
 			support_assignments[definition.id] = support_npc
 			members.append(support_npc)
 			remaining.erase(support_npc)
-			score += support_npc.assess_quest_offer(quest, definition.provider_role, offered_pay).score * 0.25
+			score += support_npc.assess_quest_offer(quest, definition.provider_role, offered_pay, primary).score * 0.25
 
 		if not complete:
 			continue
@@ -46,6 +47,8 @@ static func build(quest: Quest, available_npcs: Array[NPC], offered_pay := -1) -
 			var best_leads_arrival := not arrival_lead.is_empty() and best_assignment.primary.get_display_name() == arrival_lead
 			if leads_arrival != best_leads_arrival:
 				if not leads_arrival: continue
+			elif not familiar_id.is_empty() and (primary.career_id == familiar_id) != (best_assignment.primary.career_id == familiar_id):
+				if primary.career_id != familiar_id: continue
 			elif prefers_new_lead and primary.rank_experience != best_assignment.primary.rank_experience:
 				if primary.rank_experience > best_assignment.primary.rank_experience: continue
 			elif score <= best_assignment.score:
@@ -83,7 +86,8 @@ static func _get_best_support_npc(
 	quest: Quest,
 	definition: QuestSupportDefinition,
 	available_npcs: Array[NPC],
-	offered_pay: int
+	offered_pay: int,
+	primary: NPC
 ) -> NPC:
 	if definition == null or definition.provider_role == "":
 		return null
@@ -92,7 +96,7 @@ static func _get_best_support_npc(
 	for npc: NPC in available_npcs:
 		if npc == null:
 			continue
-		var decision := npc.assess_quest_offer(quest, definition.provider_role, offered_pay)
+		var decision := npc.assess_quest_offer(quest, definition.provider_role, offered_pay, primary)
 		if not decision.accepts():
 			continue
 		if best_npc == null or decision.score > best_score:
