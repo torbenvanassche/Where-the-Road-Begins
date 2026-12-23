@@ -30,6 +30,8 @@ var initial_position: Vector2;
 @export var override_position: Vector2;
 ## Preferred outer size, reduced to fit the viewport when needed.
 @export var preferred_window_size := Vector2.ZERO
+## Space between this window and the window that opened it.
+@export_range(0, 32, 1) var companion_gap := 8
 ## Zero uses the appearance resource's header height.
 @export var topbar_height: int = 0;
 @export var topbar_transparent: bool = false;
@@ -65,6 +67,12 @@ var stored_size := Vector2.ZERO
 var resize_axis := Vector2.ONE
 var _fit_request_id := 0
 var _is_fitting := false
+var _companion: DraggableControl
+var _host: DraggableControl
+var _source: Control
+var _enter_serial := 0
+var _moving_group := false
+var _undocked_position := Vector2.INF
 
 func _ready() -> void:
 	visible = false
@@ -88,7 +96,156 @@ func _ready() -> void:
 	top_bar.custom_minimum_size.y = topbar_height if topbar_height > 0 else appearance.header_height
 	_update_resize_handles()
 	get_viewport().size_changed.connect(_on_viewport_size_changed)
-	
+	visibility_changed.connect(_on_window_visibility_changed)
+
+static func containing_window(source: Node) -> DraggableControl:
+	while source != null and not source is DraggableControl:
+		source = source.get_parent()
+	return source as DraggableControl
+
+## Keep managed windows in the scene manager's stack so dragging, Back and focus still work.
+func attach_to(source: Control) -> void:
+	var host := containing_window(source)
+	if host == null: return
+	var ancestor := host
+	while is_instance_valid(ancestor):
+		if ancestor == self: return
+		ancestor = ancestor._host
+	_detach()
+	host.dismiss_companion()
+	_host = host
+	_source = source
+	host._companion = self
+	host.item_rect_changed.connect(_dock)
+	source.visibility_changed.connect(_check_source)
+	source.tree_exiting.connect(_dismiss)
+	if is_visible_in_tree(): _dock()
+
+func dismiss_companion() -> void:
+	if is_instance_valid(_companion):
+		_companion._dismiss()
+
+func raise_companion() -> void:
+	if is_instance_valid(_companion) and _companion.is_visible_in_tree() and _companion.scene_instance != null:
+		SceneManager.promote_scene_instance(_companion.scene_instance)
+
+func _check_source() -> void:
+	if not is_instance_valid(_source) or not _source.is_visible_in_tree(): _dismiss()
+
+func _dismiss() -> void:
+	# The parent may close during the deferred sizing pass, before we become visible.
+	_enter_serial += 1
+	close_window(true)
+	_detach()
+
+func _on_window_visibility_changed() -> void:
+	if not visible:
+		_detach()
+		_undocked_position = Vector2.INF
+		scale = Vector2.ONE
+	elif is_instance_valid(_host):
+		_dock()
+
+func _detach() -> void:
+	var previous_host := _host
+	if is_instance_valid(_host):
+		_host.item_rect_changed.disconnect(_dock)
+		_host._companion = null
+	if is_instance_valid(_source):
+		_source.visibility_changed.disconnect(_check_source)
+		_source.tree_exiting.disconnect(_dismiss)
+	_source = null
+	_host = null
+	if is_instance_valid(previous_host) and previous_host.is_visible_in_tree():
+		previous_host._group_root()._keep_on_screen()
+
+func _dock() -> void:
+	if is_visible_in_tree() and is_instance_valid(_host):
+		_group_root()._keep_on_screen()
+
+func _visible_group() -> Array[DraggableControl]:
+	var windows: Array[DraggableControl] = [self]
+	var child := _companion
+	while is_instance_valid(child) and child.is_visible_in_tree():
+		windows.append(child)
+		child = child._companion
+	return windows
+
+func _fit_scale(screen: Vector2, extent: Vector2) -> float:
+	var ratio := screen / extent.max(Vector2.ONE)
+	return minf(1.0, minf(ratio.x, ratio.y))
+
+func _measure_companions(windows: Array[DraggableControl], available: float) -> Vector2:
+	# Measure in layout units. Only the embedded details pane has flexible width.
+	var row := Vector2.ZERO
+	for window in windows:
+		row.x += window.companion_gap
+		var width := window.size.x
+		if window.get_parent() == window._host:
+			width = clampf(available - row.x, window.custom_minimum_size.x, window.preferred_window_size.x)
+		window.size = Vector2(width, size.y)
+		row.x += window.size.x
+		row.y = maxf(row.y, window.size.y)
+	return row
+
+func _keep_on_screen() -> void:
+	if _moving_group or is_instance_valid(_host) or not is_visible_in_tree(): return
+	var screen := get_viewport_rect().size
+	if screen.x <= 0 or screen.y <= 0: return
+	_moving_group = true
+	var windows := _visible_group()
+	windows.pop_front()
+	var origin := _undocked_position if _undocked_position.is_finite() else global_position
+	if windows.is_empty():
+		_undocked_position = Vector2.INF
+		scale = Vector2.ONE * _fit_scale(screen, size)
+		global_position = origin.round().clamp(Vector2.ZERO, (screen - size * scale).max(Vector2.ZERO))
+	else:
+		_undocked_position = origin
+		_place_companions(windows, screen, origin)
+	_moving_group = false
+
+func _place_companions(windows: Array[DraggableControl], screen: Vector2, origin: Vector2) -> void:
+	# Keep the board and its details together if they fit better below the journal.
+	var row := _measure_companions(windows, maxf(origin.x, screen.x - origin.x - size.x))
+	var gap := windows[0].companion_gap
+	var extent := Vector2(size.x + row.x, maxf(size.y, row.y))
+	var factor := _fit_scale(screen, extent)
+	var stacked := Vector2(maxf(size.x, row.x - gap), size.y + gap + row.y)
+	var stacked_factor := _fit_scale(screen, stacked)
+	var use_two_rows := stacked_factor > factor
+	if use_two_rows:
+		extent = stacked
+		factor = stacked_factor
+	extent *= factor
+	var right_space := screen.x - origin.x - size.x * factor
+	var extra := extent.x - size.x * factor
+	var on_left := not use_two_rows and right_space < extra and origin.x > right_space
+	var inset := extra if on_left else 0.0
+	if use_two_rows:
+		inset = extra * 0.5
+		origin.x += (size.x - extent.x) * 0.5
+	else:
+		origin.x -= inset
+	origin.y += (size.y - extent.y) * 0.5
+	origin = origin.round().clamp(Vector2.ZERO, (screen - extent).max(Vector2.ZERO))
+	scale = Vector2.ONE * factor
+	global_position = origin + Vector2(inset, 0.0)
+	var cursor := global_position
+	if use_two_rows:
+		cursor = origin + Vector2((extent.x - (row.x - gap) * factor) * 0.5, (size.y + gap) * factor)
+	elif not on_left:
+		cursor.x += size.x * factor
+	for window in windows:
+		# Scene-managed siblings need their own transform. Embedded children inherit it.
+		window.scale = Vector2.ONE if window.get_parent() == window._host else Vector2.ONE * factor
+		var width := window.size.x * factor
+		if not use_two_rows or window != windows[0]:
+			cursor.x += window.companion_gap * factor * (-1 if on_left else 1)
+		if on_left: cursor.x -= width
+		window.global_position = cursor
+		if not on_left: cursor.x += width
+
 func _prepare_floating_layout() -> void:
 	anchor_left = 0.0
 	anchor_top = 0.0
@@ -150,7 +307,9 @@ func _fit_to_content() -> void:
 	var previous_size := size
 	size = _clamp_window_size(_get_content_fit_size())
 	if visible and size != previous_size:
-		if position_options == "center" and initial_dock == "center" and not stored_position.is_finite():
+		if is_instance_valid(_host):
+			_dock()
+		elif position_options == "center" and initial_dock == "center" and not stored_position.is_finite():
 			initial_position = get_viewport_rect().size / 2
 			position = _get_initial_position()
 		_keep_on_screen()
@@ -161,6 +320,8 @@ func _get_content_fit_size() -> Vector2:
 	if preferred_window_size != Vector2.ZERO:
 		var available := (get_viewport_rect().size - Vector2(24.0, 32.0)).max(Vector2.ZERO)
 		fit_size = fit_size.max(preferred_window_size.min(available))
+	if is_instance_valid(_host):
+		fit_size.y = _host.size.y
 	var content_size := v_box_container.get_combined_minimum_size()
 	if content != null:
 		content_size = content.get_combined_minimum_size() + _get_content_panel_margins()
@@ -211,6 +372,8 @@ func _fit_to_content_deferred(request_id: int, wait_frames: int) -> void:
 	
 func on_enter() -> void:
 	if not is_inside_tree(): return
+	_enter_serial += 1
+	var serial := _enter_serial
 	if scene_instance != null:
 		SceneManager.promote_scene_instance(scene_instance)
 	visible = false
@@ -251,33 +414,33 @@ func on_enter() -> void:
 			control.on_enter();
 
 	await get_tree().process_frame;
-	if not is_inside_tree(): return
+	if not is_inside_tree() or serial != _enter_serial: return
 
 	if resizable and store_position and stored_size != Vector2.ZERO:
 		size = _clamp_window_size(stored_size)
 	else:
 		await fit_to_content_settled(2)
-	if not is_inside_tree(): return
-
-	if store_position and stored_position.is_finite():
-		position = stored_position;
-	else:
-		position = _get_initial_position()
+	if not is_inside_tree() or serial != _enter_serial: return
 
 	var previous_modulate := modulate
 	var hidden_layout_modulate := modulate
 	hidden_layout_modulate.a = 0.0
 	modulate = hidden_layout_modulate
+	if not is_instance_valid(_host):
+		position = stored_position if store_position and stored_position.is_finite() else _get_initial_position()
 	visible = true;
 	await get_tree().process_frame;
 	if not is_inside_tree(): return
+	modulate = previous_modulate
+	if serial != _enter_serial or not visible: return
 	_fit_to_content()
-	if store_position and stored_position.is_finite():
+	if is_instance_valid(_host):
+		_dock()
+	elif store_position and stored_position.is_finite():
 		position = stored_position;
 	else:
 		position = _get_initial_position()
 	_keep_on_screen()
-	modulate = previous_modulate
 	if scene_instance != null:
 		SceneManager.promote_scene_instance(scene_instance)
 
@@ -286,34 +449,63 @@ func _get_initial_position() -> Vector2:
 		return Vector2(maxf(0.0, get_viewport_rect().size.x - size.x - 20.0), 66.0).round()
 	return (initial_position - size / 2).round()
 
-func _keep_on_screen() -> void:
-	position = position.clamp(Vector2.ZERO, (get_viewport_rect().size - size).max(Vector2.ZERO)).round()
-
 func _on_viewport_size_changed() -> void:
 	if not visible: return
+	if get_parent() == _host:
+		_dock()
+		return
 	if display_mode == "fullscreen":
 		size = get_viewport_rect().size
 		return
 	await fit_to_content_settled(1)
 	if not is_inside_tree() or not visible: return
-	if position_options == "center" and not stored_position.is_finite():
+	if is_instance_valid(_host):
+		_dock()
+	elif position_options == "center" and not stored_position.is_finite():
 		initial_position = get_viewport_rect().size / 2
+		_undocked_position = Vector2.INF
 		position = _get_initial_position()
 	_keep_on_screen()
 
 func _change_title(s: String) -> void:
 	title.text = tr(s);
 
+func _group_root() -> DraggableControl:
+	var root := self
+	while is_instance_valid(root._host):
+		root = root._host
+	return root
+
+func _drag_group(delta: Vector2) -> void:
+	var root := _group_root()
+	var bounds := root.get_global_rect()
+	var windows := root._visible_group()
+	for window in windows:
+		bounds = bounds.merge(window.get_global_rect())
+	# Clamp once for the whole group. Moving each window independently can flip sides.
+	var limit := (get_viewport_rect().size - bounds.size).max(Vector2.ZERO)
+	var shift := (bounds.position + delta).round().clamp(Vector2.ZERO, limit) - bounds.position
+	root._moving_group = true
+	for window in windows:
+		if window.get_parent() == window._host: continue # Already moves with its parent.
+		window.global_position += shift
+	root._moving_group = false
+	if root._undocked_position.is_finite():
+		# Keep the original anchor on axes where the group could not move.
+		var anchor := root.get_global_rect().get_center() - root.size * 0.5
+		if not is_zero_approx(shift.x): root._undocked_position.x = anchor.x
+		if not is_zero_approx(shift.y): root._undocked_position.y = anchor.y
+	root.stored_position = root._undocked_position if root._undocked_position.is_finite() else root.position
+
 func handle_input(event: InputEvent) -> void:
 	if resizing:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed and scene_instance != null:
-			SceneManager.promote_scene_instance(scene_instance)
+		if event.pressed:
+			SceneManager.promote_scene_instance(_group_root().scene_instance)
 		dragging = event.pressed
 	elif dragging and event is InputEventMouseMotion:
-		position = (position + event.relative).round()
-		stored_position = position;
+		_drag_group(get_global_transform().basis_xform(event.relative))
 	else:
 		return
 	vp.set_input_as_handled()
@@ -346,7 +538,7 @@ func close_window(force_close: bool = false) -> void:
 		return
 	if force_close:
 		_set_close_locked(false)
-	if store_position:
+	if store_position and _host == null:
 		stored_position = position;
 	if scene_instance != null and scene_instance.scene_info != null and scene_instance.scene_info.allow_multiple_instances:
 		scene_instance.hide()

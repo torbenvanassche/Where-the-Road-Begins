@@ -229,6 +229,14 @@ func transition(scene_info: SceneInfo, activate_after_transition: bool = false) 
 	if activate_after_transition:
 		set_active_scene(scene_info);
 	
+## A world interaction can open the same screen without a source window.
+func add_companion(info: SceneInfo, source: Control) -> SceneInstance:
+	if source != null and (not is_instance_valid(source) or not source.is_visible_in_tree()): return null
+	var instance := add(info, false)
+	if instance != null and source != null:
+		(instance.node as DraggableControl).attach_to(source)
+	return instance
+
 func add(n: SceneInfo, vis: bool = true) -> SceneInstance:
 	if n == null:
 		return null;
@@ -280,6 +288,8 @@ func promote_scene_instance(scene_instance: SceneInstance) -> void:
 		ui_stack.erase(scene_instance.scene_info)
 		ui_stack.append(scene_instance.scene_info)
 	_promote_ui_control(control)
+	if control is DraggableControl:
+		control.raise_companion()
 
 func _promote_ui_control(control: Control) -> void:
 	if control == null:

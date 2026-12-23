@@ -2,7 +2,7 @@ class_name ContextMenu
 extends PopupMenu
 
 var menu_items: Array[ContextMenuItem]
-var item_size: Vector2 = Vector2(100, 24);
+var minimum_width := 100
 
 func _init(data: Array[ContextMenuItem] = []) -> void:
 	for item in data:
@@ -37,8 +37,21 @@ func _on_idx(index: int) -> void:
 func _on_close() -> void:
 	queue_free()
 
-func open(vec2: Vector2) -> void:
+func open_beside(slot: Control) -> void:
 	if menu_items.is_empty():
 		queue_free()
 		return
-	popup(Rect2(vec2, Vector2(item_size.x, item_size.y * menu_items.size())))
+	popup_beside(self, slot, minimum_width)
+
+## Context actions stay next to the item they affect, including for controller selection.
+static func popup_beside(menu: PopupMenu, slot: Control, min_width: int) -> void:
+	menu.reset_size()
+	var bounds := slot.get_global_rect()
+	var screen := slot.get_viewport_rect().size
+	var extent := Vector2(maxi(min_width, menu.size.x), menu.size.y).min(screen)
+	var point := Vector2(bounds.end.x + 8, bounds.position.y)
+	if point.x + extent.x > screen.x:
+		point.x = bounds.position.x - extent.x - 8
+	point = point.clamp(Vector2.ZERO, screen - extent)
+	slot.visibility_changed.connect(menu.hide, CONNECT_ONE_SHOT)
+	menu.popup(Rect2i(Vector2i(point), Vector2i(extent)))
