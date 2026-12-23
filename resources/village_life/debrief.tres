@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="VillageActivity" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/village_activity.gd" id="activity"]
+[ext_resource type="Script" path="res://scripts/helpers/story_line.gd" id="line"]
+[ext_resource type="Script" path="res://tools/quest_system/scripts/adventurer_trait_definition.gd" id="trait"]
+[ext_resource type="Resource" path="res://resources/npc_traits/curious.tres" id="curious"]
+[ext_resource type="Resource" path="res://resources/npc_traits/brave.tres" id="brave"]
+
+[sub_resource type="Resource" id="greeting"]
+script = ExtResource("line")
+text_key = "VILLAGE_ACTIVITY_DEBRIEF_CHAT"
+prefix_speaker = true
+
+[resource]
+script = ExtResource("activity")
+service = &"Tavern"
+status_key = "VILLAGE_ACTIVITY_DEBRIEF"
+greeting = SubResource("greeting")
+start_hour = 10
+end_hour = 18
+company = 1
+standing_distance = 1.15
+requires_prior_work = true
+weight = 1.50
+favoured_traits = Array[ExtResource("trait")]([ExtResource("curious"), ExtResource("brave")])

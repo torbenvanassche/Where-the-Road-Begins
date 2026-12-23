@@ -30,7 +30,7 @@ func setup(value: RecruitCandidate, source_tavern: Tavern) -> void:
 	hire_button.text = tr("RECRUITMENT_HIRE_COST_BUTTON") % candidate.hire_cost
 	traits_label.text = candidate.get_traits_label()
 	traits_label.visible = not candidate.traits.is_empty()
-	traits_label.tooltip_text = "%s\n%s" % [candidate.get_traits_label(), candidate.get_preferred_jobs_label()]
+	traits_label.tooltip_text = "%s\n%s" % [AdventurerTraitDefinition.describe(candidate.traits), candidate.get_preferred_jobs_label()]
 	tooltip_text = ""
 	name_label.tooltip_text = name_label.text
 	profession_label.tooltip_text = profession_label.text

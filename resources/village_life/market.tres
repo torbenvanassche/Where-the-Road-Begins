@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="VillageActivity" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/village_activity.gd" id="activity"]
+[ext_resource type="Script" path="res://scripts/helpers/story_line.gd" id="line"]
+[ext_resource type="Script" path="res://tools/quest_system/scripts/adventurer_trait_definition.gd" id="trait"]
+[ext_resource type="Resource" path="res://resources/npc_traits/greedy.tres" id="greedy"]
+[ext_resource type="Resource" path="res://resources/npc_traits/dependable.tres" id="dependable"]
+[ext_resource type="Script" path="res://scripts/helpers/story_objective.gd" id="objective"]
+
+[sub_resource type="Resource" id="partnership"]
+script = ExtResource("objective")
+condition = 4
+
+[sub_resource type="Resource" id="greeting"]
+script = ExtResource("line")
+text_key = "VILLAGE_ACTIVITY_MARKET_CHAT"
+prefix_speaker = true
+
+[resource]
+script = ExtResource("activity")
+service = &"Market"
+status_key = "VILLAGE_ACTIVITY_MARKET"
+greeting = SubResource("greeting")
+start_hour = 7
+end_hour = 17
+company = 1
+standing_distance = 1.15
+story_requirements = Array[ExtResource("objective")]([SubResource("partnership")])
+weight = 2.50
+favoured_traits = Array[ExtResource("trait")]([ExtResource("greedy"), ExtResource("dependable")])

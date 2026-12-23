@@ -131,7 +131,7 @@ func _create_starting_identity(profile: NpcInfo) -> Dictionary[String, Variant]:
 	return {
 		"display_name": display_name,
 		"rank": int(profile.starting_rank),
-		"traits": profile.traits,
+		"traits": profile.traits_for_recruit(display_name),
 	}
 
 func _get_recruited_traits(recruitment_data: Dictionary[String, Variant]) -> Array[AdventurerTraitDefinition]:

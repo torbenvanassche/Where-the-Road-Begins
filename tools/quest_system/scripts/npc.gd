@@ -70,6 +70,11 @@ var _last_rest_rate := 1.0
 var _last_progress_position := Vector3.ZERO
 var _stuck_time := 0.0
 var arrival_walking := false
+var village_activity: VillageActivity:
+	set(value):
+		if village_activity != null and value == null: rotation.y = 0.0
+		village_activity = value
+var _wait_for_player := true
 var arrival_route_blocked := false
 var _arrival_destination := Vector3.INF
 const GATE_CLEARANCE := 0.42
@@ -243,6 +248,7 @@ func _is_hovered_by_mouse() -> bool:
 func _on_state_entered(state: String) -> void:
 	if arrival_walking and state != get_state_as_string(NPCState.IDLE):
 		arrival_walking = false
+		village_activity = null
 		current_path.clear()
 	_set_world_presence(state in [
 		get_state_as_string(NPCState.MOVING_TO_QUEST),
@@ -499,7 +505,7 @@ func can_perform_role(required_role: String) -> bool:
 	return required_role.is_empty() or required_role == "adventurer"
 
 func get_traits_label() -> String:
-	var traits := _get_traits()
+	var traits := get_traits()
 	if traits.is_empty():
 		return tr("NPC_TRAITS_NONE")
 	var trait_labels: Array[String] = []
@@ -508,12 +514,12 @@ func get_traits_label() -> String:
 			trait_labels.append(trait_definition.get_display_name())
 	return ", ".join(trait_labels)
 
-func _get_traits() -> Array[AdventurerTraitDefinition]:
+func get_traits() -> Array[AdventurerTraitDefinition]:
 	if has_recruited_traits:
 		return recruited_traits
 	return npc_info.traits if npc_info != null else []
 
-func assess_quest_offer(quest: Quest, required_role := "", offered_pay := -1) -> QuestDecision:
+func assess_quest_offer(quest: Quest, required_role := "", offered_pay := -1, supporting: NPC = null) -> QuestDecision:
 	if required_role.is_empty() and Manager.instance != null and Manager.instance.hub != null:
 		required_role = Manager.instance.hub.get_required_role_for_quest(quest)
 	var decision := QuestDecision.new()
@@ -524,7 +530,8 @@ func assess_quest_offer(quest: Quest, required_role := "", offered_pay := -1) ->
 	if not decision.reason_key.is_empty():
 		return decision
 	var scoring_profile := npc_info if npc_info != null else NpcInfo.new()
-	var terms := scoring_profile.get_quest_terms(quest, rank, _get_distance_to_quest(quest), _get_traits())
+	var traits := get_traits()
+	var terms := scoring_profile.get_quest_terms(quest, rank, _get_distance_to_quest(quest), traits)
 	decision.minimum_pay = terms.minimum_pay
 	var total_pay := offered_pay if offered_pay >= 0 else quest.get_offered_currency_reward()
 	var member_pay := quest.get_guaranteed_member_pay(total_pay)
@@ -533,6 +540,16 @@ func assess_quest_offer(quest: Quest, required_role := "", offered_pay := -1) ->
 		decision.reason_key = "OFFER_UNINTERESTED"
 	elif member_pay < decision.minimum_pay:
 		decision.reason_key = "OFFER_WAGE"
+	else:
+		var prepared := quest.context.get("preparation") != null or not quest.get_selected_support_ids().is_empty()
+		var challenging := quest.get_effective_risk_key() in ["QUEST_RISK_UNCERTAIN", "QUEST_RISK_DANGEROUS"]
+		for entry: AdventurerTraitDefinition in traits:
+			if entry == null: continue
+			if prepared: decision.score += entry.prepared_job_bonus
+			if challenging: decision.score += entry.challenging_job_bonus
+			if quest.context.has(Quest.VILLAGE_REQUEST): decision.score += entry.village_request_bonus
+			if supporting != null and supporting.rank <= entry.novice_max_rank:
+				decision.score += entry.novice_support_bonus
 	return decision
 
 func _authored_draft(quest: Quest) -> bool:
@@ -594,8 +611,10 @@ func complete_assigned_quest(quest: Quest, rank_experience_reward: int, payment:
 func is_available_for_quest() -> bool:
 	return current_quest == null and state_machine != null and is_state(NPCState.IDLE) and rest_remaining_seconds <= 0.0 and not is_severely_injured()
 
-func start_arrival_walk(start: Vector3) -> void:
+func start_arrival_walk(start: Vector3, wait_for_player := true, activity: VillageActivity = null) -> void:
 	global_position = start
+	village_activity = activity
+	_wait_for_player = wait_for_player
 	arrival_walking = true
 	arrival_route_blocked = false
 	_arrival_destination = Vector3.INF
@@ -612,6 +631,7 @@ func walk_arrival_path(path: Array[HexBase], final_position := Vector3.INF) -> v
 func end_arrival_walk() -> void:
 	if not arrival_walking: return
 	arrival_walking = false
+	village_activity = null
 	current_path.clear()
 	velocity = Vector3.ZERO
 	global_position = get_operation_home_position()
@@ -635,6 +655,8 @@ func get_activity_status_label() -> String:
 		return translated if translated != status_key else get_activity_state_key().capitalize().replace("_", " ")
 	if is_severely_injured():
 		return tr("NPC_STATUS_TOO_INJURED")
+	if village_activity != null and not village_activity.status_key.is_empty():
+		return tr("VILLAGE_ACTIVITY_AVAILABLE") % tr(village_activity.status_key)
 	return tr("NPC_STATUS_AVAILABLE")
 
 func get_rest_progress_ratio() -> float:
@@ -861,9 +883,9 @@ func _follow_arrival_gate(grid: HexGrid, speed: float) -> bool:
 	direction.y = 0.0
 	var distance := direction.length()
 	if _arrival_gate_crossing == GateCrossing.APPROACH:
-		var ready := distance <= GATE_OPEN_APPROACH_DISTANCE and bool(door.call("open_for_traveller"))
+		var gate_ready := distance <= GATE_OPEN_APPROACH_DISTANCE and bool(door.call("open_for_traveller"))
 		if distance <= GATE_ALIGNMENT_TOLERANCE:
-			if not ready:
+			if not gate_ready:
 				velocity = Vector3.ZERO
 				_reset_stuck_tracking()
 				return true
@@ -884,6 +906,8 @@ func _follow_arrival_gate(grid: HexGrid, speed: float) -> bool:
 	return true
 
 func _move_along_path(direction: Vector3, speed: float, grid: HexGrid) -> void:
+	if village_activity != null and not direction.is_zero_approx():
+		look_at(global_position + direction, Vector3.UP)
 	velocity = direction.normalized() * speed
 	move_and_slide()
 	_follow_terrain(grid)
@@ -942,7 +966,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	if arrival_walking and not current_path.is_empty():
 		var player := Manager.instance.player_instance
-		if is_instance_valid(player) and _should_continue_arrival_walk(player):
+		if not _wait_for_player:
+			var speed := village_activity.walk_speed if village_activity != null else arrival_walk_speed
+			_follow_path(func() -> void: current_path.clear(), speed)
+		elif is_instance_valid(player) and _should_continue_arrival_walk(player):
 			var guide_speed := minf(arrival_walk_speed, player.movement.move_speed * 0.9)
 			_follow_path(func() -> void: current_path.clear(), guide_speed)
 		else:
@@ -995,7 +1022,8 @@ func _get_distance_to_quest(quest: Quest) -> float:
 	var grid := active_scene.node as HexGrid
 	if grid == null:
 		return 0.0
-	var start_hex := grid.get_hex_at_world_position(global_position)
+	# A stroll through town must not change the quoted wage.
+	var start_hex := grid.get_hex_at_world_position(get_operation_home_position() if arrival_walking else global_position)
 	if start_hex == null:
 		return 0.0
 	return float(GridUtils.cube_distance(start_hex.cube_id, quest.location.cube_id))

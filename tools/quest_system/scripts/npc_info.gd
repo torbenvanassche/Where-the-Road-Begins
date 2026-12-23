@@ -24,6 +24,8 @@ class QuestTerms extends RefCounted:
 @export var role: String = "adventurer"
 @export var operation_roles: Array[String] = ["adventurer"]
 @export var traits: Array[AdventurerTraitDefinition] = []
+## Add one individual trait to the fixed profession traits. Leave empty for fixed traits only.
+@export var personality_options: Array[AdventurerTraitDefinition] = []
 ## Quest keys or behaviours this adventurer prefers. Examples: scout, prospect, extract.
 @export var preferred_jobs: Array[String] = []
 @export var disliked_jobs: Array[String] = []
@@ -47,6 +49,15 @@ class QuestTerms extends RefCounted:
 @export var distance_penalty_per_tile: float = 0.12
 @export var preferred_job_score_bonus: float = 5.0
 @export var disliked_job_score_penalty: float = -4.0
+
+func traits_for_recruit(display_name: String) -> Array[AdventurerTraitDefinition]:
+	var result := traits.duplicate()
+	var options: Array[AdventurerTraitDefinition] = []
+	for option: AdventurerTraitDefinition in personality_options:
+		if option != null and not traits.has(option): options.append(option)
+	# Stable for older saves and independent of world generation and recruitment rolls.
+	if not options.is_empty(): result.append(options[display_name.hash() % options.size()])
+	return result
 
 func get_instance() -> SceneInstance:
 	var scene_instance := super.get_instance()

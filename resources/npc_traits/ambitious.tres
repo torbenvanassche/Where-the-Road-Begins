@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AdventurerTraitDefinition" format=3]
+
+[ext_resource type="Script" path="res://tools/quest_system/scripts/adventurer_trait_definition.gd" id="1_trait"]
+[ext_resource type="Script" path="res://scripts/helpers/story_line.gd" id="line"]
+
+[sub_resource type="Resource" id="remark"]
+script = ExtResource("line")
+text_key = "NPC_TRAIT_AMBITIOUS_CHAT"
+prefix_speaker = true
+
+[resource]
+script = ExtResource("1_trait")
+id = &"ambitious"
+translation_key_name = "NPC_TRAIT_AMBITIOUS"
+description_key = "NPC_TRAIT_AMBITIOUS_DETAIL"
+village_remark = SubResource("remark")
+challenging_job_bonus = 4.0

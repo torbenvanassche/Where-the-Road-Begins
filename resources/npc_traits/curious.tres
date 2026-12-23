@@ -2,10 +2,19 @@
 
 [ext_resource type="Script" uid="uid://c3bwpdi3wkawx" path="res://tools/quest_system/scripts/adventurer_trait_definition.gd" id="1_trait"]
 
+[ext_resource type="Script" path="res://scripts/helpers/story_line.gd" id="line"]
+
+[sub_resource type="Resource" id="remark"]
+script = ExtResource("line")
+text_key = "NPC_TRAIT_CURIOUS_CHAT"
+prefix_speaker = true
+
 [resource]
 script = ExtResource("1_trait")
 id = &"curious"
 translation_key_name = "NPC_TRAIT_CURIOUS"
+description_key = "NPC_TRAIT_CURIOUS_DETAIL"
+village_remark = SubResource("remark")
 job_score_modifiers = Dictionary[String, float]({
 "delve": 3.0,
 "prospect": 3.0,

@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/village_visit.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/gameplay/arrival_conversation.gd" id="2"]
+
+[sub_resource type="SphereShape3D" id="talk"]
+radius = 0.48
+
+[node name="VillageVisit" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Conversation" type="Node3D" parent="." node_paths=PackedStringArray("prompt_anchor")]
+visible = false
+script = ExtResource("2")
+prompt_label_key = "VILLAGE_ACTIVITY_TALK"
+prompt_anchor = NodePath("PromptAnchor")
+
+[node name="PromptAnchor" type="Marker3D" parent="Conversation"]
+position = Vector3(0, 0.9, 0)
+
+[node name="Area3D" type="Area3D" parent="Conversation"]
+position = Vector3(0, 0.25, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Conversation/Area3D"]
+shape = SubResource("talk")
+disabled = true

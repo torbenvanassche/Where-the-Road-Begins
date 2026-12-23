@@ -160,14 +160,15 @@ func _add_candidate_for_profile(profile: NpcInfo) -> bool:
 		return false
 	_candidate_serial += 1
 	var candidate_rank := _roll_candidate_rank()
-	var candidate_traits := profile.traits.duplicate()
+	var candidate_name := generate_adventurer_name()
+	var candidate_traits := profile.traits_for_recruit(candidate_name)
 	var candidate := RecruitCandidate.new(
 		StringName("candidate_%s" % _candidate_serial),
-		generate_adventurer_name(),
+		candidate_name,
 		profile,
 		candidate_rank,
 		candidate_traits,
-		_get_hire_cost(candidate_rank, candidate_traits.size())
+		_get_hire_cost(candidate_rank, profile.traits.size())
 	)
 	candidates.append(candidate)
 	return true

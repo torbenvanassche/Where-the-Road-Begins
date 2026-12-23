@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="VillageActivity" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/village_activity.gd" id="activity"]
+[ext_resource type="Script" path="res://scripts/helpers/story_line.gd" id="line"]
+[ext_resource type="Script" path="res://tools/quest_system/scripts/adventurer_trait_definition.gd" id="trait"]
+[ext_resource type="Resource" path="res://resources/npc_traits/stout.tres" id="stout"]
+[ext_resource type="Resource" path="res://resources/npc_traits/cautious.tres" id="cautious"]
+
+[sub_resource type="Resource" id="greeting"]
+script = ExtResource("line")
+text_key = "VILLAGE_ACTIVITY_SUPPLIES_CHAT"
+prefix_speaker = true
+
+[resource]
+script = ExtResource("activity")
+service = &"Blacksmith"
+status_key = "VILLAGE_ACTIVITY_SUPPLIES"
+greeting = SubResource("greeting")
+start_hour = 6
+end_hour = 19
+company = 0
+weight = 1.00
+favoured_traits = Array[ExtResource("trait")]([ExtResource("stout"), ExtResource("cautious")])

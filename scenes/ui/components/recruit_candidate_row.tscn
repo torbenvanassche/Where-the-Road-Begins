@@ -31,9 +31,9 @@ text_overrun_behavior = 3
 
 [node name="Traits" type="Label" parent="Primary/Identity"]
 layout_mode = 2
+mouse_filter = 1
 theme_type_variation = &"CompactLabel"
-clip_text = true
-text_overrun_behavior = 3
+autowrap_mode = 2
 
 [node name="Action" type="VBoxContainer" parent="Primary"]
 layout_mode = 2

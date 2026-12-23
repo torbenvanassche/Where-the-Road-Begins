@@ -5,7 +5,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/components/equipment_slot.tscn" id="4_slot"]
 
 [node name="Window" node_paths=PackedStringArray("content") instance=ExtResource("1_window")]
-custom_minimum_size = Vector2(620, 620)
+custom_minimum_size = Vector2(620, 420)
+preferred_window_size = Vector2(620, 620)
 custom_maximum_size = Vector2(620, 680)
 id = "WINDOW_NPC_DETAILS"
 resizable = false
@@ -27,8 +28,9 @@ layout_mode = 2
 
 [node name="Scroll" type="ScrollContainer" parent="NinePatchRect/VBoxContainer/contentPanel/NpcDetails/MarginContainer" ]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 500)
+custom_minimum_size = Vector2(0, 320)
 size_flags_vertical = 3
+follow_focus = true
 horizontal_scroll_mode = 0
 
 [node name="Body" type="VBoxContainer" parent="NinePatchRect/VBoxContainer/contentPanel/NpcDetails/MarginContainer/Scroll" ]

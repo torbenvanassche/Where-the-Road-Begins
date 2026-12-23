@@ -27,7 +27,24 @@ const SLOT_ACCESSORY := &"accessory"
 var npc: NPC
 var equipment_slots: Dictionary[StringName, ContentSlotResource] = {}
 
+static func open_for(member: NPC, source: Control) -> void:
+	if not is_instance_valid(member): return
+	var info := load("res://resources/scene_info/ui/npc_details_ui.tres") as SceneInfo
+	for active: SceneInstance in info.get_live_instances():
+		if SceneManager.is_visible(active):
+			var profile := active.node as DraggableControl
+			profile.attach_to(source)
+			(profile.content as NpcDetailsUI).setup_npc(member)
+			SceneManager.promote_scene_instance(active)
+			return
+	var instance := SceneManager.add_companion(info, source)
+	if instance == null: return
+	var details := (instance.node as DraggableControl).content as NpcDetailsUI
+	details.setup_npc(member)
+	instance.on_enter.emit()
+
 func setup_npc(selected_npc: NPC) -> void:
+	$MarginContainer/Scroll.scroll_vertical = 0
 	if is_instance_valid(npc):
 		if npc.rest_progress_changed.is_connected(_refresh_condition): npc.rest_progress_changed.disconnect(_refresh_condition)
 		if npc.tree_exiting.is_connected(_on_npc_exiting): npc.tree_exiting.disconnect(_on_npc_exiting)
@@ -83,7 +100,8 @@ func _refresh() -> void:
 	identity_label.text = "%s · %s" % [npc.get_profession_label(), npc.get_role_label()]
 	role_label.text = tr("UI_LABEL_VALUE") % [tr("NPC_ROLE"), npc.get_role_label()]
 	role_label.add_theme_color_override("font_color", npc.get_role_color())
-	traits_label.text = npc.get_traits_label()
+	var descriptions := AdventurerTraitDefinition.describe(npc.get_traits())
+	traits_label.text = descriptions if not descriptions.is_empty() else tr("NPC_TRAITS_NONE")
 	earnings_label.text = tr("UI_LABEL_VALUE") % [tr("NPC_EARNINGS"), npc.earned_currency]
 	_refresh_condition()
 	var rules := npc.recovery_rules if npc.recovery_rules != null else AdventurerRecoveryRules.new()
@@ -117,6 +135,8 @@ func _on_npc_exiting() -> void:
 	npc = null
 	%RecoveryBar.hide()
 	_refresh()
+	var window := _get_window()
+	if window != null and window.is_visible_in_tree(): window.close_window(true)
 
 func _refresh_npc_activity(_npc: NPC) -> void:
 	if npc != null and is_instance_valid(npc):

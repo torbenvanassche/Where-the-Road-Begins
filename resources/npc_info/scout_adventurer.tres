@@ -5,10 +5,14 @@
 [ext_resource type="Texture2D" uid="uid://chvmvna3iw2ov" path="res://sprites/ui/icons/character.png" id="3_icon"]
 [ext_resource type="Resource" path="res://resources/npc_traits/curious.tres" id="4_curious"]
 [ext_resource type="Script" uid="uid://c3bwpdi3wkawx" path="res://tools/quest_system/scripts/adventurer_trait_definition.gd" id="4_xuv7i"]
+[ext_resource type="Resource" path="res://resources/npc_traits/ambitious.tres" id="ambitious"]
+[ext_resource type="Resource" path="res://resources/npc_traits/dependable.tres" id="dependable"]
+[ext_resource type="Resource" path="res://resources/npc_traits/protective.tres" id="protective"]
 [ext_resource type="Resource" path="res://resources/npc_traits/brave.tres" id="5_brave"]
 
 [resource]
 script = ExtResource("2_info")
+personality_options = Array[ExtResource("4_xuv7i")]([ExtResource("ambitious"), ExtResource("dependable"), ExtResource("protective")])
 img = ExtResource("3_icon")
 faction_id = &"hunters"
 profession = "scout"

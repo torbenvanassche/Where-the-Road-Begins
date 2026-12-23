@@ -37,7 +37,7 @@ func setup(npc: NPC) -> void:
 	details_button.tooltip_text = tr("PEOPLE_VIEW_PROFILE") % npc.get_display_name()
 	details_button.set_meta("controller_focus_key", "profile:%d" % npc.get_instance_id())
 	activity_label.text = _get_activity_label(npc)
-	name_label.tooltip_text = name_label.text
+	name_label.tooltip_text = "%s\n%s" % [name_label.text, npc.get_traits_label()]
 	role_label.tooltip_text = "%s · %s" % [npc.get_profession_label(), role_label.text]
 	activity_label.tooltip_text = activity_label.text
 	activity_label.theme_type_variation = _get_status_variation(npc)

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="VillageLifeRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/gameplay/village_life_rules.gd" id="rules"]
+[ext_resource type="Script" path="res://scripts/gameplay/village_activity.gd" id="activity"]
+[ext_resource type="Resource" path="res://resources/village_life/board.tres" id="board"]
+[ext_resource type="Resource" path="res://resources/village_life/debrief.tres" id="debrief"]
+[ext_resource type="Resource" path="res://resources/village_life/practice.tres" id="practice"]
+[ext_resource type="Resource" path="res://resources/village_life/market.tres" id="market"]
+[ext_resource type="Resource" path="res://resources/village_life/supplies.tres" id="supplies"]
+[ext_resource type="Resource" path="res://resources/village_life/water.tres" id="water"]
+[ext_resource type="Resource" path="res://resources/village_life/pantry.tres" id="pantry"]
+[ext_resource type="Resource" path="res://resources/village_life/workbench.tres" id="workbench"]
+[ext_resource type="Resource" path="res://resources/village_life/evening.tres" id="evening"]
+[ext_resource type="Resource" path="res://resources/village_life/late.tres" id="late"]
+
+[resource]
+script = ExtResource("rules")
+activities = Array[ExtResource("activity")]([ExtResource("board"), ExtResource("debrief"), ExtResource("practice"), ExtResource("market"), ExtResource("supplies"), ExtResource("water"), ExtResource("pantry"), ExtResource("workbench"), ExtResource("evening"), ExtResource("late")])

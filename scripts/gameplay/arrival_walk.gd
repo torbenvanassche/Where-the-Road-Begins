@@ -1,14 +1,9 @@
-extends Node3D
+extends "res://scripts/gameplay/guild_walk.gd"
 
 const MEETING_RANGE_SQUARED := 9.0
-const COMPANION_OFFSET := 0.8
 const Conversation := preload("res://scripts/gameplay/arrival_conversation.gd")
 
-var _campaign: SettlementCampaign
-var _grid: MainGrid
-var _player: PlayerController
 var _companion: NPC
-var _board: Interaction
 var _trail_seen := false
 var _caption_remaining := 0.0
 var _caption_queue: Array[StoryLine] = []
@@ -46,11 +41,15 @@ func _ready() -> void:
 		_conversation.talked.connect(_begin_walk)
 		_campaign.arrival_guide = _companion
 		return
-	if _campaign.arrival_phase == SettlementCampaign.Arrival.AT_BOARD:
-		var board_position := _get_board_waiting_position()
+	var returning := _campaign.arrival_phase == SettlementCampaign.Arrival.RETURN
+	var at_board := _campaign.arrival_phase == SettlementCampaign.Arrival.AT_BOARD
+	var board_position := Vector3.INF
+	if returning or at_board:
+		board_position = _get_board_waiting_position()
 		if not board_position.is_finite():
 			_finish(SettlementCampaign.Arrival.NONE)
 			return
+	if at_board:
 		_companion.start_arrival_walk(board_position)
 		_say(_campaign.conversations.at_board)
 		return
@@ -58,12 +57,7 @@ func _ready() -> void:
 	if start == null:
 		_finish(SettlementCampaign.Arrival.NONE)
 		return
-	var returning := _campaign.arrival_phase == SettlementCampaign.Arrival.RETURN
-	var board_position := _get_board_waiting_position() if returning else Vector3.INF
-	var target := _grid.get_hex_at_world_position(board_position) if returning and board_position.is_finite() else woods
-	if returning and not board_position.is_finite():
-		_finish(SettlementCampaign.Arrival.NONE)
-		return
+	var target := _grid.get_hex_at_world_position(board_position) if returning else woods
 	if target == null:
 		_finish(SettlementCampaign.Arrival.NONE)
 		return
@@ -90,7 +84,7 @@ func _begin_walk() -> void:
 
 func _find_companion(harvest: QuestProfile) -> NPC:
 	if harvest == null: return null
-	var best: NPC
+	var best: NPC = null;
 	for home: FactionHome in Manager.instance.quests._get_active_roster_homes():
 		for member: SceneInstance in home.get_available_npcs():
 			var npc := member.node as NPC
@@ -107,82 +101,6 @@ func _walk_to(target: HexBase, stop_on_approach := false, final_position := Vect
 		path.pop_back()
 	_companion.walk_arrival_path(path, final_position)
 	return true
-
-func _get_waiting_position(spawn_position: Vector3, woods: HexBase) -> Vector3:
-	var spawn_hex := _grid.get_hex_at_world_position(spawn_position)
-	if spawn_hex == null: return Vector3.INF
-	var path := _get_walk_path(spawn_hex, woods)
-	for index in range(1, path.size()):
-		var inside := path[index - 1]
-		var outside := path[index]
-		var settlement := _campaign.settlement
-		if settlement._get_entrance_between(_grid, inside.cube_id, outside.cube_id) == null: continue
-		if not settlement.contains_hex(_grid, inside): continue
-		# Stand on the inside shoulder, clear of the doorway and its approach.
-		var outward := outside.global_position - inside.global_position
-		outward.y = 0.0
-		outward = outward.normalized()
-		var shoulder := outward.cross(Vector3.UP) * 0.5
-		var approach := inside.global_position + outward * 0.42
-		for candidate: Vector3 in [approach + shoulder, approach - shoulder]:
-			var position := _stand_position(candidate, inside)
-			if position.is_finite(): return position
-	return _offset_position(spawn_position, spawn_hex, _board.global_position)
-
-func _get_board_waiting_position() -> Vector3:
-	if not is_instance_valid(_board): return Vector3.INF
-	var origin := _board.get_prompt_position()
-	var board_hex := _grid.get_hex_at_world_position(origin)
-	if board_hex == null: return Vector3.INF
-	var player_spawn := _campaign.settlement.spawn_position.global_position
-	var direction := player_spawn - origin
-	direction.y = 0.0
-	direction = direction.normalized() if not direction.is_zero_approx() else Vector3.FORWARD
-	for angle: float in [0.0, PI / 4.0, -PI / 4.0, PI / 2.0, -PI / 2.0, 3.0 * PI / 4.0, -3.0 * PI / 4.0, PI]:
-		var candidate := origin + direction.rotated(Vector3.UP, angle) * COMPANION_OFFSET
-		var hex := _grid.get_hex_at_world_position(candidate, 0.0)
-		if hex == null or (hex != board_hex and not _grid.can_traverse_between(board_hex, hex)): continue
-		var position := _stand_position(candidate, hex)
-		if position.is_finite(): return position
-	return Vector3.INF
-
-func _offset_position(origin: Vector3, hex: HexBase, toward: Vector3) -> Vector3:
-	var direction := toward - origin
-	direction.y = 0.0
-	direction = direction.normalized() if not direction.is_zero_approx() else Vector3.FORWARD
-	for angle: float in [0.0, PI / 2.0, -PI / 2.0, PI]:
-		var candidate := origin + direction.rotated(Vector3.UP, angle) * COMPANION_OFFSET
-		var position := _stand_position(candidate, hex)
-		if position.is_finite(): return position
-	return _stand_position(hex.global_position, hex) if origin.distance_to(hex.global_position) >= COMPANION_OFFSET else Vector3.INF
-
-func _stand_position(candidate: Vector3, hex: HexBase) -> Vector3:
-	if _grid.get_hex_at_world_position(candidate, 0.0) != hex or not hex.can_stand_at_for_method(candidate, HexInfo.TraversalTag.WALK):
-		return Vector3.INF
-	candidate.y = hex.get_surface_height_at_for_method(candidate, HexInfo.TraversalTag.WALK)
-	if candidate.distance_squared_to(_player.global_position) < 0.36:
-		return Vector3.INF
-	var probe := SphereShape3D.new()
-	probe.radius = 0.18
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = probe
-	query.transform = Transform3D(Basis.IDENTITY, candidate + Vector3.UP * 0.28)
-	query.collision_mask = _player.collision_mask
-	return candidate if get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty() else Vector3.INF
-
-func _get_walk_path(from: HexBase, target: HexBase) -> Array[HexBase]:
-	if from == null or target == null: return []
-	if from == target: return [from]
-	# Guild navigation allows NPCs through building plots. The player has to walk around them.
-	var occupied_plots: Array[Vector3i] = []
-	for settlement: Settlement in Manager.instance.settlements:
-		if not is_instance_valid(settlement) or not _grid.is_ancestor_of(settlement): continue
-		for hex: HexBase in settlement.get_settlement_hexes(_grid):
-			if settlement.is_building_plot_occupied(_grid, hex, true):
-				occupied_plots.append(hex.cube_id)
-		if settlement.transport_stable_tile != Vector3i.MAX:
-			occupied_plots.append(settlement.transport_stable_tile)
-	return _grid.pathfinder.get_hex_path(from.cube_id, target.cube_id, occupied_plots)
 
 func _physics_process(delta: float) -> void:
 	if is_queued_for_deletion(): return
