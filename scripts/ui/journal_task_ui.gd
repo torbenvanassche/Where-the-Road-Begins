@@ -22,4 +22,4 @@ func _refresh() -> void:
 	text_label.theme_type_variation = &"StatusSuccessLabel" if _task.completed else &"Label"
 	text_label.text = tr(_task.text_key)
 	description.text = tr(_task.description_key) if not _task.description_key.is_empty() else ""
-	description.visible = not _task.description_key.is_empty()
+	description.visible = not _task.completed and not _task.description_key.is_empty()

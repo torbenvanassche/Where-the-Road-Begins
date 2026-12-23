@@ -25,22 +25,29 @@ func _ready() -> void:
 	campaign.destination_changed.connect(_refresh_tracking)
 	Manager.instance.continuing.changed.connect(_queue_refresh)
 	Manager.instance.continuing.chronicle.changed.connect(_queue_refresh)
-	primary_button.pressed.connect(func() -> void: campaign.perform_action(_primary_action))
+	primary_button.pressed.connect(func() -> void: campaign.perform_action(_primary_action, true, self))
 	market_button.pressed.connect(campaign.perform_action.bind("market"))
 	board_button.pressed.connect(campaign.perform_action.bind("board"))
 	trade_button.pressed.connect(campaign.perform_action.bind("shipments"))
 	clear_marker.pressed.connect(_clear_marker)
-	story_choices.get_node("Ruins").pressed.connect(campaign.perform_action.bind("story_ruins"))
-	story_choices.get_node("Mine").pressed.connect(campaign.perform_action.bind("story_mine"))
-	story_choices.get_node("Woods").pressed.connect(campaign.perform_action.bind("story_woods"))
-	var veteran_journal := $Body/Scroll/Content/VeteranJournal
-	var report_toggle: Button = veteran_journal.get_node("OldReportToggle")
-	var old_report: Label = veteran_journal.get_node("OldReport")
-	old_report.text = campaign.conversations.old_report_key
-	report_toggle.visible = not old_report.text.is_empty()
-	report_toggle.toggled.connect(func(expanded: bool) -> void:
-		old_report.visible = expanded
-		report_toggle.text = tr("ARRIVAL_REPORT_CLOSE" if expanded else "ARRIVAL_REPORT_READ")
+	story_choices.get_node("Ruins").pressed.connect(campaign.perform_action.bind("story_ruins", true, self))
+	story_choices.get_node("Mine").pressed.connect(campaign.perform_action.bind("story_mine", true, self))
+	story_choices.get_node("Woods").pressed.connect(campaign.perform_action.bind("story_woods", true, self))
+	var pages: TabContainer = $Body/Archive/Pages
+	var titles := ["JOURNAL_CHAPTER_NOTE", "OPENING_RECORD_HEADING", "CAREER_CHRONICLE_TITLE", "JOURNAL_OLD_REPORT"]
+	for index in titles.size():
+		pages.set_tab_title(index, tr(titles[index]))
+	pages.get_node("OldReport/Margin/Text").text = campaign.conversations.old_report_key
+	pages.set_tab_hidden(3, campaign.conversations.old_report_key.is_empty())
+	$Body/Scroll/Content/JournalToggle.pressed.connect(func() -> void:
+		$Body/Scroll.hide()
+		$Body/Archive.show()
+		%Back.grab_focus()
+	)
+	%Back.pressed.connect(func() -> void:
+		$Body/Archive.hide()
+		$Body/Scroll.show()
+		$Body/Scroll/Content/JournalToggle.grab_focus()
 	)
 	_refresh()
 
@@ -62,19 +69,24 @@ func _refresh() -> void:
 		child.queue_free()
 	var opening_complete := campaign.stage == SettlementCampaign.Stage.COMPLETE
 	var continuing := Manager.instance.continuing
-	var veteran_journal := $Body/Scroll/Content/VeteranJournal
+	var pages: TabContainer = $Body/Archive/Pages
 	var note := campaign.get_veteran_note()
 	var record := campaign.get_opening_record()
 	_primary_action = campaign.get_primary_action()
+	# The HUD shortcut opens this page. Here the route buttons are already visible.
+	if _primary_action == "expedition_plans": _primary_action = ""
+	guidance_label.text = campaign.get_guidance()
 	story_choices.visible = false
 	var current := continuing.chapter() if opening_complete else null
 	if opening_complete:
+		if _primary_action.is_empty() and continuing.has_action("story_next_draft"): _primary_action = "story_next_draft"
 		$Body/Scroll/Content/Title.text = tr(current.title) if current != null else campaign.get_title()
 		$Body/Scroll/Content/Purpose.text = tr(current.purpose) if current != null else ""
 		$Body/Scroll/Content/MaterialsHeader.text = tr("STORY_MILESTONES")
 		step_label.text = ""
-		guidance_label.text = tr(current.guidance) if current != null else ""
 		if current != null: note = continuing.get_note()
+		if _primary_action == "story_next_draft":
+			guidance_label.text += "\n" + tr("GUILD_NEXT_AUTHOR") % continuing.draft_author()
 		var continuing_record := continuing.get_record()
 		if not continuing_record.is_empty():
 			record = continuing_record if record.is_empty() else continuing_record + "\n\n" + record
@@ -84,7 +96,6 @@ func _refresh() -> void:
 		$Body/Scroll/Content/Title.text = tr("CAMPAIGN_TIMBER_TITLE" if campaign.is_first_commission() else "CAMPAIGN_FORGE_TITLE")
 		$Body/Scroll/Content/Purpose.text = tr("CAMPAIGN_TIMBER_PURPOSE" if campaign.is_first_commission() else "CAMPAIGN_FORGE_PURPOSE")
 		step_label.text = campaign.get_step_text()
-		guidance_label.text = campaign.get_guidance()
 		if campaign.stage in [
 			SettlementCampaign.Stage.WAIT_TIMBER, SettlementCampaign.Stage.BLUEPRINT,
 			SettlementCampaign.Stage.PLACE_FOUNDATION, SettlementCampaign.Stage.MATERIALS,
@@ -98,7 +109,6 @@ func _refresh() -> void:
 		$Body/Scroll/Content/Title.text = campaign.get_title()
 		$Body/Scroll/Content/Purpose.text = campaign.get_purpose()
 		step_label.text = campaign.get_step_text()
-		guidance_label.text = campaign.get_guidance()
 		$Body/Scroll/Content/MaterialsHeader.text = tr("CAMPAIGN_OPENING_PROGRESS")
 		_add_milestone(tr("CAMPAIGN_OPENING_FORGE"), settlement.has_service(&"Blacksmith"))
 		var completed := Manager.instance.regional.completed_project_count()
@@ -108,14 +118,12 @@ func _refresh() -> void:
 			_add_milestone(objective.text, objective.done)
 	step_label.visible = not step_label.text.is_empty()
 	materials_list.visible = materials_list.get_child_count() > 0
-	veteran_journal.get_node("Note").text = note
-	veteran_journal.get_node("Record").text = record
-	veteran_journal.get_node("Record").visible = not record.is_empty()
-	veteran_journal.get_node("RecordHeading").visible = not record.is_empty()
+	pages.get_node("Note/Margin/Text").text = note
+	pages.get_node("Record/Margin/Text").text = record
+	pages.set_tab_hidden(1, record.is_empty())
 	var career_notes := continuing.chronicle.get_journal_notes()
-	veteran_journal.get_node("CareerNotes").text = career_notes
-	veteran_journal.get_node("CareerNotes").visible = not career_notes.is_empty()
-	veteran_journal.get_node("CareerHeading").visible = not career_notes.is_empty()
+	pages.get_node("CareerNotes/Margin/Text").text = career_notes
+	pages.set_tab_hidden(2, career_notes.is_empty())
 	$Body/Scroll/Content/MaterialsHeader.visible = materials_list.visible
 	primary_button.text = tr("CAMPAIGN_ACTION_%s" % _primary_action.to_upper()) if not _primary_action.is_empty() else ""
 	primary_button.disabled = not campaign.can_perform_action(_primary_action)

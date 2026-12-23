@@ -4,14 +4,12 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/components/journal_task_ui.tscn" id="2_task"]
 
 [node name="JournalEntry" type="VBoxContainer" unique_id=631015967]
-custom_minimum_size = Vector2(390, 0)
 size_flags_horizontal = 3
 theme_override_constants/separation = 16
 script = ExtResource("1_script")
 task_scene = ExtResource("2_task")
 
 [node name="Body" type="RichTextLabel" parent="." unique_id=1692212755]
-custom_minimum_size = Vector2(390, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 bbcode_enabled = true
@@ -27,4 +25,4 @@ uppercase = true
 [node name="Tasks" type="VBoxContainer" parent="." unique_id=791388383]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 20
+theme_override_constants/separation = 12

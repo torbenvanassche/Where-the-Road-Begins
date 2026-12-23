@@ -11,8 +11,12 @@ func set_entry(entry: JournalEntry) -> void:
 	body.text = tr(entry.body_key)
 	body.visible = not entry.body_key.is_empty()
 	_clear_tasks()
-	for task in entry.get_tasks():
-		_add_task(task)
+	var objectives := entry.get_tasks()
+	$ObjectivesHeader.visible = not objectives.is_empty()
+	for completed in [false, true]:
+		for task in objectives:
+			if task.completed == completed:
+				_add_task(task)
 
 func _clear_tasks() -> void:
 	for child: Node in tasks.get_children():

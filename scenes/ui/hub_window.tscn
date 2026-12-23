@@ -13,7 +13,8 @@
 [ext_resource type="Texture2D" path="res://sprites/items/HA_ICON_02_Coin.png" id="13_coin"]
 
 [node name="Window" node_paths=PackedStringArray("content") instance=ExtResource("1_window")]
-custom_minimum_size = Vector2(1100, 560)
+custom_minimum_size = Vector2(900, 508)
+preferred_window_size = Vector2(1100, 560)
 id = "GUILD_JOURNAL_TITLE"
 appearance = ExtResource("9_appearance")
 store_position = true
